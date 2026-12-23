@@ -359,6 +359,7 @@ Check("a text says how it ended", new[] { TailEnd.Lost, TailEnd.GaveUp, TailEnd.
 
 // Reminders
 
+const int FourPmOfDay = 16 * 60;
 var nudges = new Nudges();
 var going = SharedOrder.From(Make() with { Deadline = 4 * Day }, Stage.Open);
 Check("nothing to say at first", nudges.Next(going, Day, () => false) == Nudge.None);
@@ -367,7 +368,6 @@ Check("and again only after you've put it down", nudges.Next(going, Day, () => f
 Check("the last day starts at 4pm", nudges.Next(going, 3 * Day + FourPmOfDay - 1, () => true) == Nudge.None && nudges.Next(going, 3 * Day + FourPmOfDay, () => true) == Nudge.LastDay && nudges.Next(going, 3 * Day + FourPmOfDay + 5, () => true) == Nudge.None);
 Check("nothing once it's over", nudges.Next(going with { Stage = Stage.Done }, 3 * Day + 1000, () => true) == Nudge.None && nudges.Next(null, 0, () => true) == Nudge.None);
 Check("a new order gets its own", nudges.Next(going with { Id = "o2" }, Day, () => true) == Nudge.Carrying);
-const int FourPmOfDay = 16 * 60;
 
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;
