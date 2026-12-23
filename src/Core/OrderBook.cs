@@ -39,7 +39,7 @@ public sealed record HandoverRequest(string RequestId, string OrderId, string Se
 public sealed record HandoverResult(string RequestId, string Seller, Outcome Outcome, int Units, int Pay);
 
 /// <summary>What a player can answer by text.</summary>
-public enum Word { Pass, Accept, Ask, CallOff, More, Bait, Turn, CutOff }
+public enum Word { Pass, Accept, Ask, CallOff, More, Bait, Turn, CutOff, Cater, Skip }
 
 /// <summary>What a tapped reply did.</summary>
 public enum Answered { Ignored, Accepted, Passed, TooLate, Asked, CalledOff, Raised, Firm, Walked }
@@ -218,6 +218,9 @@ public sealed class OrderBook
         if (Current is not { AnyTime: true }) PlanNext(now, _rng.Next(3, 6)); // test orders leave the real ones alone
     }
 
+    /// <summary>After something else than an order, such as a party.</summary>
+    public void Rest(int now) => PlanNext(now, _rng.Next(3, 6));
+
     // Between 9am and 6pm.
     private void PlanNext(int now, int days) => NextOfferAt = (now / Day + days) * Day + _rng.Next(9 * 60, 18 * 60 + 1);
 
@@ -228,7 +231,7 @@ public sealed class OrderBook
     /// </summary>
     public Answered Reply(string orderId, Word word, int now)
     {
-        if (word is Word.Bait or Word.Turn or Word.CutOff) return Answered.Ignored; // about the rat, not the order
+        if (word >= Word.Bait) return Answered.Ignored; // about the rat or a party, not the order
         if (Current?.Id == orderId)
         {
             if (word == Word.CallOff)

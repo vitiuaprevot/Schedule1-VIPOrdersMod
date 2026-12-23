@@ -21,6 +21,10 @@ public static class Popups
     public static (string Title, string Text) InPlace(string name) => ("Stakeout", $"{name} is there");
     public static (string Title, string Text) CaughtRat(string name) => (Mod, $"{name} is the rat!");
 
+    public static (string Title, string Text) PartyStarted(string host) => ($"{host}'s party", "It's on until 9pm");
+    public static (string Title, string Text) WantsOrder(string name) => ("Party", $"{name} wants an order");
+    public static readonly (string Title, string Text) CopComing = ("Watch the door", "A cop is coming over"), CopLeft = ("Party", "The cop walked off"), Raid = ("Police raid", "Get out of there!");
+
     private const float NearClient = 60f;
     private static readonly string[] Ways = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
 

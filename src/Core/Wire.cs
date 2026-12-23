@@ -33,6 +33,24 @@ public static class Wire
         Split(s, 6, out var p) && int.TryParse(p[3], out var from) && int.TryParse(p[4], out var until)
             ? new Stakeout(Read(p[0]), Read(p[1]), Read(p[2]), from, until, Read(p[5])) : null;
 
+    public static string Write(SharedParty p) =>
+        Join(Text(p.Id), (int)p.Phase, Text(p.Host), Text(p.Spot), p.From, p.Until, Text(p.Up), p.Calls, Text(p.Raid), List(p.Guests.Select(Write).ToArray()));
+
+    // Goes inside a list, so everything in it is escaped once more.
+    private static string Write(Guest g) => Join(Text(g.Contact), List(g.Wanted), List(g.Banned), g.Amount, g.Pay, g.Served ? 1 : 0);
+
+    public static SharedParty? ReadParty(string? s)
+    {
+        if (!Split(s, 10, out var p) || !int.TryParse(p[1], out var phase) || !Enum.IsDefined(typeof(Phase), phase) || !int.TryParse(p[4], out var from)
+            || !int.TryParse(p[5], out var until) || !int.TryParse(p[7], out var calls)) return null;
+        var guests = ReadList(p[9]).Select(ReadGuest).ToArray();
+        return guests.Any(g => g == null) ? null : new SharedParty(Read(p[0]), (Phase)phase, Read(p[2]), Read(p[3]), from, until, Read(p[6]), calls, Read(p[8]), guests!);
+    }
+
+    private static Guest? ReadGuest(string s) =>
+        Split(s, 6, out var p) && int.TryParse(p[3], out var amount) && int.TryParse(p[4], out var pay)
+            ? new Guest(Read(p[0]), ReadList(p[1]), ReadList(p[2]), amount, pay, p[5] == "1") : null;
+
     public static string Write(OfferReply r) => Join(Text(r.OrderId), (int)r.Word);
 
     // In centimetres, because decimals are written differently in some languages.

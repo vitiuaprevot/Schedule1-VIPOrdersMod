@@ -20,7 +20,7 @@ public abstract class VipContact : NPC
     private static readonly Dictionary<string, Word> Buttons = new()
     {
         ["VIP_ACCEPT"] = Word.Accept, ["VIP_PASS"] = Word.Pass, ["VIP_ASK"] = Word.Ask, ["VIP_CALL_OFF"] = Word.CallOff, ["VIP_MORE"] = Word.More,
-        ["VIP_BAIT"] = Word.Bait, ["VIP_TURN"] = Word.Turn, ["VIP_CUT_OFF"] = Word.CutOff
+        ["VIP_BAIT"] = Word.Bait, ["VIP_TURN"] = Word.Turn, ["VIP_CUT_OFF"] = Word.CutOff, ["VIP_CATER"] = Word.Cater, ["VIP_SKIP"] = Word.Skip
     };
 
     internal static event Action<VipContact>? HandoverChosen;
@@ -129,6 +129,13 @@ public abstract class VipContact : NPC
     /// <param name="more">Whether the crew can still ask for more money.</param>
     internal void TextOffer(string text, string? question, bool more, Func<bool> still) => Text(text, still, ForOffer(question, more));
 
+    internal void TextInvite(string text, Func<bool> still) => Text(text, still, ForInvite());
+
+    /// <inheritdoc cref="ShowOfferButtons"/>
+    internal bool ShowInviteButtons() => Show(ForInvite());
+
+    private Response[] ForInvite() => new[] { Button(Word.Cater, "We'll be there"), Button(Word.Skip, "Can't make it") };
+
     internal void TextOpen(string text, Func<bool> still) => Text(text, still, Button(Word.CallOff, "Call it off"));
 
     /// <summary>The game saves the buttons but doesn't bring them back. This does, without sending the text again.</summary>
@@ -167,8 +174,6 @@ public abstract class VipContact : NPC
 
     internal void TextOnly(string text) => Text(text, () => true);
 
-    /// <summary>Whether there's anything to tap in this chat.</summary>
-    internal bool HasButtons => Conversation?.currentResponses is { Count: > 0 };
 
     private Response Button(Word word, string text) => new()
     {

@@ -31,7 +31,7 @@ public sealed partial class VipOrdersMod
 
     private string[] Suspects() => Voices.Regulars.Select(v => v.Id).Where(id => _testRat || _lastOrders.ContainsKey(id)).ToArray();
 
-    private bool OrderGoing => _book.Stage is Stage.Offered or Stage.Open;
+    private bool OrderGoing => _book.Stage is Stage.Offered or Stage.Open || _party.Going;
 
     // Host
 
@@ -154,7 +154,7 @@ public sealed partial class VipOrdersMod
 
     private void StartRat(RatTest test)
     {
-        if (OrderGoing) { LoggerInstance.Msg("There's an order going. Call it off first."); return; }
+        if (OrderGoing) { LoggerInstance.Msg("There's an order or a party going. Finish it first."); return; }
         var ids = Voices.Regulars.Select(v => v.Id).Where(id => id != _rat.State.Agent).ToArray();
         if (_rat.Bait != null || !_testRat || _rat.Who == null || _rat.Caught)
         {
@@ -212,6 +212,6 @@ public sealed partial class VipOrdersMod
     private void SetTalk()
     {
         foreach (var id in Voices.Regulars.Select(v => v.Id).Append(Voices.Stranger.Id))
-            VipContact.Find(id)?.SetTalk(_order is { Stage: Stage.Open } order && order.Each().Any(o => o.Contact == id));
+            VipContact.Find(id)?.SetTalk(_order is { Stage: Stage.Open } order && order.Each().Any(o => o.Contact == id) || _flyer?.Order()?.Contact == id);
     }
 }

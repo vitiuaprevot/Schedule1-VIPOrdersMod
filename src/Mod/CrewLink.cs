@@ -29,6 +29,7 @@ internal sealed class CrewLink : IDisposable
     public string Order { get => _room.Shared("Order"); set => _room.Share("Order", value); }
     public string Result { get => _room.Shared("Result"); set => _room.Share("Result", value); }
     public string Stakeout { get => _room.Shared("Stakeout"); set => _room.Share("Stakeout", value); }
+    public string Party { get => _room.Shared("Party"); set => _room.Share("Party", value); }
     public string MyRequest { set => _room.Write("Request", value); }
     public string MyReply { set => _room.Write("Reply", value); }
     public string MyCallOut { set => _room.Write("CallOut", value); }
@@ -51,7 +52,7 @@ internal sealed class CrewLink : IDisposable
     }
 
     /// <summary>The lobby stays when a game ends, so what was said in the last one has to go.</summary>
-    private void Clear() => Order = Result = Stakeout = MyRequest = MyReply = MyCallOut = "";
+    private void Clear() => Order = Result = Stakeout = Party = MyRequest = MyReply = MyCallOut = "";
 
     public void Dispose()
     {

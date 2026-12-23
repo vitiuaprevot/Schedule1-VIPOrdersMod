@@ -218,7 +218,7 @@ Check("a yes after it expired is too late", gone.Reply(offerId, Word.Accept, too
 Check("an answer to an older order can't take this one", Offered() is var newer && newer.Reply("older", Word.Accept, soon) == Answered.TooLate && newer.Stage == Stage.Offered);
 var yes = new OfferReply("o|1", Word.CallOff);
 Check("every leftover text gets told", Offered() is var other && other.Reply("", Word.Accept, soon) == Answered.TooLate && other.Reply("", Word.Accept, soon) == Answered.TooLate);
-Check("replies survive the trip", Wire.ReadReply(Wire.Write(yes)) == yes && Wire.ReadReply("") == null && Wire.ReadReply("a|maybe") == null && Wire.ReadReply("a|9") == null);
+Check("replies survive the trip", Wire.ReadReply(Wire.Write(yes)) == yes && Wire.ReadReply("") == null && Wire.ReadReply("a|maybe") == null && Wire.ReadReply("a|99") == null);
 
 // What the client says when they won't take it
 
@@ -670,6 +670,85 @@ var cutTrust = new Trust(new Dictionary<string, int> { ["vip_dez"] = 5 }); cutTr
 Check("cutting someone off ends the trust", cutTrust.Pay("vip_dez", 500) == 500);
 Check("gossip names the suspect", everyone.Where(v => v != Voices.Stranger).All(v => Enumerable.Range(0, 20).All(i => Has(Voices.Gossip(v.Id, "vip_otis", new Random(i)), "otis"))));
 Check("rat pop-ups fit", new[] { Popups.Stakeout, Popups.InPlace("Marlow"), Popups.CaughtRat("Marlow") }.All(p => p.Text.Length <= 22 && p.Title.Length <= 22));
+
+// The party
+Guest G(string who, string wants = "calming", int amount = 2, int pay = 100) => new(who, [wants], [], amount, pay);
+Guest[] four = [G("vip_dez"), G("vip_june", "glowing"), G("vip_otis"), G("vip_priya")];
+Party Invited(bool test = false, int at = 10 * 60) { var p = new Party(); p.Invite("vip_dez", "docks", four, at, test); return p; }
+Party Going(int at = 10 * 60) { var p = Invited(at: at); p.Answer(Word.Cater, at); return p; }
+HandoverRequest Treat(Party p, string who, string product = "calmweed", int units = 2, string? id = null) => new(id ?? Guid.NewGuid().ToString("N"), p.Id, "me", units, [product], who);
+IReadOnlyCollection<string>? PartyFx(string p) => p == "calmweed" ? ["calming"] : p == "glowweed" ? ["glowing"] : null;
+int eveningP = Day + 18 * 60;
+
+Check("a party needs three regulars around", Enumerable.Range(0, 200).All(i => !new Party().Fancy(new Random(i), 0, ["vip_dez", "vip_june"])));
+Check("then about one in four orders is a party", Enumerable.Range(0, 2000).Count(i => new Party().Fancy(new Random(i), 0, trio)) is > 400 and < 600);
+Check("an invitation blocks another", Invited() is var twiceP && twiceP.Going && !twiceP.Invite("vip_june", "docks", four, 0, false) && twiceP.State.Host == "vip_dez" && !twiceP.Fancy(new Random(1), 99 * Day, trio));
+Check("the party is the next evening until curfew", Invited(at: 3 * Day + 700).State is { From: 4 * Day + 17 * 60, Until: 4 * Day + 21 * 60 });
+Check("a test party is on at once", Invited(true, 700).Open(700) && !Invited(true, 700).Open(700 + 240));
+Check("you can say no", Invited() is var noP && noP.Answer(Word.Skip, 0) && !noP.Going && !noP.Answer(Word.Cater, 0));
+Check("other replies do nothing", !Invited().Answer(Word.Accept, 610) && !new Party().Answer(Word.Cater, 0));
+Check("it isn't open before you've said yes", !Invited().Open(eveningP) && Going().Open(eveningP) && !Going().Open(Day + 16 * 60));
+Check("an invitation runs out after twelve hours", Invited() is var oldP && oldP.PassTime(22 * 60 - 1) == Ending.None && oldP.PassTime(22 * 60) == Ending.Expired && !oldP.Going && oldP.PassTime(22 * 60) == Ending.None);
+Check("too late to say yes then", !Invited().Answer(Word.Cater, 22 * 60));
+
+var nightP = Going();
+Check("nobody asks before it starts", nightP.CallUp(rng, Day) == null);
+var firstP = nightP.CallUp(rng, eveningP);
+Check("one guest at a time", firstP != null && nightP.Up == firstP && nightP.CallUp(rng, eveningP) == null);
+Check("only the one who's asking gets served", four.Where(g => g.Contact != firstP).All(g => nightP.HandOver(Treat(nightP, g.Contact), eveningP, PartyFx).Outcome == Outcome.Refused));
+string Fits(string who) => who == "vip_june" ? "glowweed" : "calmweed";
+Check("with the right thing", nightP.HandOver(Treat(nightP, firstP!, Fits(firstP!) == "calmweed" ? "glowweed" : "calmweed"), eveningP, PartyFx).Outcome == Outcome.Refused);
+Check("and the right amount", nightP.HandOver(Treat(nightP, firstP!, Fits(firstP!), 3), eveningP, PartyFx).Outcome == Outcome.Refused);
+Check("and before it's over", nightP.HandOver(Treat(nightP, firstP!, Fits(firstP!)), Day + 21 * 60, PartyFx).Outcome == Outcome.Refused);
+var onceP = Treat(nightP, firstP!, Fits(firstP!), id: "same");
+Check("they pay", nightP.HandOver(onceP, eveningP, PartyFx) is { Outcome: Outcome.Paid, Pay: 100, Units: 2 } && nightP.Up == null && nightP.Served == 1);
+Check("asking twice pays the same once", nightP.HandOver(onceP, eveningP, PartyFx) is { Outcome: Outcome.Paid, Pay: 100 } && nightP.Served == 1);
+var reloadedP = new Party(System.Text.Json.JsonSerializer.Deserialize<PartyState>(System.Text.Json.JsonSerializer.Serialize(nightP.State)));
+Check("the save keeps who's been served", reloadedP.Served == 1 && reloadedP.Open(eveningP) && reloadedP.Up == null && reloadedP.State.Guests.Length == 4);
+var seen4 = new List<string> { firstP! };
+int lastPay = 0;
+while (nightP.Going) { var up = nightP.CallUp(rng, eveningP)!; seen4.Add(up); lastPay = nightP.HandOver(Treat(nightP, up, Fits(up)), eveningP, PartyFx).Pay; }
+Check("everyone gets a turn", seen4.Distinct().Count() == 4 && seen4.Count == 4);
+Check("the last one brings a quarter of it all on top", lastPay == 200);
+Check("the next party is at least a week away", !Enumerable.Range(0, 100).Any(i => nightP.Fancy(new Random(i), eveningP + 7 * Day - 1, trio)) && Enumerable.Range(0, 100).Any(i => nightP.Fancy(new Random(i), eveningP + 7 * Day, trio)));
+Check("not showing up is noticed once", Going() is var missedP && missedP.PassTime(Day + 21 * 60 - 1) == Ending.None && missedP.PassTime(Day + 21 * 60) == Ending.NoShow && missedP.PassTime(9 * Day) == Ending.None);
+Check("a few served is just over", reloadedP.PassTime(Day + 21 * 60) == Ending.Over && !reloadedP.Going);
+Check("a raid ends it", Going() is var raidedP && raidedP.Raid(eveningP) && !raidedP.Going && !raidedP.Raid(eveningP));
+Check("no raid before it's open", !Going().Raid(Day));
+Check("a test party doesn't put off the real ones", Invited(true) is var triedP && triedP.PassTime(2 * Day) == Ending.NoShow && Enumerable.Range(0, 100).Any(i => triedP.Fancy(new Random(i), 2 * Day, trio)));
+Check("a broken save has no party", new[] { null, new PartyState { Phase = Phase.On, Guests = null! }, new PartyState { Phase = (Phase)9, Id = "x", Host = "vip_dez", Spot = "s", Guests = four }, new PartyState { Phase = Phase.On, Id = "x", Host = "nobody", Spot = "s", Guests = four }, new PartyState { Phase = Phase.On, Id = "x", Host = "vip_dez", Spot = "s", Guests = [new("vip_dez", null!, null!, 1, 1)] } }.All(s => !new Party(s).Going));
+Check("an old save has no party, a new one keeps it", !new Party(System.Text.Json.JsonSerializer.Deserialize<SaveData>("{}")!.Party).Going && SaveData.From(new OrderBook(new Random(1)), new(), null, null, Going()).Party is { Phase: Phase.On });
+Check("after a party the next order is days away", new OrderBook(new Random(1)) is var restedP && Rested(restedP, 5 * Day) is >= 8 * Day and < 11 * Day);
+int Rested(OrderBook b, int now) { b.Rest(now); return b.NextOfferAt; }
+
+Check("how many cops come", Party.Visits(1, false) == 2 && Party.Visits(1.5, true) == 3 && Party.Visits(1.5, false) == 2 && Party.Visits(0.25, false) == 1);
+var doorP = new Door(2, new Random(3), 100f);
+Check("the door is quiet at first", doorP.Tick(111f, null) == Knock.None);
+Check("then a cop sets off", doorP.Tick(123f, null) == Knock.Send && !doorP.Coming);
+doorP.Sent(123f);
+Check("he keeps coming", doorP.Coming && doorP.Tick(130f, 20f) == Knock.None);
+Check("calling him out sends him away", doorP.CallOut(131f) && !doorP.Coming && !doorP.CallOut(131f) && doorP.Tick(132f, 1f) == Knock.None);
+Check("another one comes later", doorP.Tick(142f, null) == Knock.None && doorP.Tick(154f, null) == Knock.Send);
+doorP.Sent(154f);
+Check("if he gets there it's a raid", doorP.Tick(160f, 8f) == Knock.None && doorP.Tick(161f, 6f) == Knock.Raid);
+Check("a cop who gets lost gives up", doorP.Tick(154f + 61f, 20f) == Knock.GiveUp && !doorP.Coming);
+Check("and no more than that come", doorP.Tick(9999f, null) == Knock.None);
+var noCops = new Door(1, new Random(1), 0f); noCops.Tick(30f, null); noCops.Skip(30f);
+Check("with no officers free it stays quiet", !noCops.Coming && noCops.Tick(9999f, null) == Knock.None);
+
+var flyerP = SharedParty.Of(nightP = Going(), 2, "ra|id");
+Check("the other player hears about the party", Wire.ReadParty(Wire.Write(flyerP)) is { } heardP && heardP.Id == nightP.Id && heardP.On && heardP is { Host: "vip_dez", Spot: "docks", Calls: 2, Raid: "ra|id", Up: "" } && heardP.Guests.Length == 4 && heardP.Guests[1] is { Contact: "vip_june", Amount: 2, Pay: 100, Served: false } && heardP.Guests[1].Wanted.SequenceEqual(["glowing"]));
+Check("no party is fine too", Wire.ReadParty(Wire.Write(SharedParty.Of(new Party(), 0, ""))) is { On: false, Guests.Length: 0 } && Wire.ReadParty("") == null && Wire.ReadParty("a|b") == null);
+nightP.CallUp(rng, eveningP);
+Check("a handover looks like an order to whoever serves", SharedParty.Of(nightP, 0, "").Order() is { Stage: Stage.Open, Amount: 2, Pay: 100, Spot: "docks" } askP && askP.Contact == nightP.Up && askP.Id == nightP.Id && flyerP.Order() == null);
+Check("the party replies aren't about an order", new[] { Word.Cater, Word.Skip }.All(w => Offered().Reply(offerId, w, soon) == Answered.Ignored && Wire.ReadReply(Wire.Write(new OfferReply("a", w)))?.Word == w));
+
+Check("the invitation says it all", everyone.Where(v => v != Voices.Stranger).All(v => Voices.Invite(v.Id, false, "The Docks", four, x => x == "calming" ? "Calming" : "Glowing") is var text && Has(text, "docks", "tomorrow", "5pm", "9pm", "june", "otis", "2", "calming", "glowing") && !text.Contains('{')));
+Check("a test party is tonight", Has(Voices.Invite("vip_dez", true, "The Docks", four, x => x), "now") && !Has(Voices.Invite("vip_dez", true, "The Docks", four, x => x), "tomorrow"));
+Check("the place starts with a capital after a full stop", Has(Voices.Invite("vip_dez", false, "x", four, x => x), "x") && Voices.Invite("vip_dez", false, "behind the bank", four, x => x).Contains("! Behind the bank.") && Voices.Invite("vip_priya", false, "behind the bank", four, x => x).Contains(": behind the bank.") && Voices.Invite(Voices.Regulars.First(v => v.Name == "Marlow").Id, false, "behind the bank", four, x => x).Contains(". behind the bank."));
+Check("everyone has party talk", everyone.Where(v => v != Voices.Stranger).All(v => new[] { Voices.PartyOn(v.Id), Voices.PartyThanks(v.Id), Voices.PartyMissed(v.Id), Voices.PartyRaided(v.Id), Voices.MyTurn(v.Id, ["calming"], x => x) }.All(t => t.Length > 8 && !t.Contains('{') && (v.Name != "Marlow" || t == t.ToLowerInvariant()))));
+Check("party pop-ups fit", new[] { Popups.PartyStarted("Marlow"), Popups.WantsOrder("Marlow"), Popups.CopComing, Popups.CopLeft, Popups.Raid }.All(p => p.Text.Length <= 22 && p.Title.Length <= 22));
+Check("a share of an order costs its share", OrderMaker.Share(new Recipe(["a"], [], 10, 500, 3, "p", []), 3) is { Amount: 3, Pay: 150 });
 
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;

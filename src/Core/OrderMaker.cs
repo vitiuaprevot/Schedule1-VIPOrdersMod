@@ -62,11 +62,11 @@ public static class OrderMaker
     }
 
     /// <summary>One client's share of a two-person job. An odd amount rounds up, and so does its price.</summary>
-    public static Recipe Halve(Recipe whole)
-    {
-        int amount = (whole.Amount + 1) / 2;
-        return whole with { Amount = amount, Pay = Math.Max(10, (int)Math.Round(whole.Pay * (double)amount / whole.Amount / 10) * 10) };
-    }
+    public static Recipe Halve(Recipe whole) => Share(whole, (whole.Amount + 1) / 2);
+
+    /// <summary>The same order for fewer units, at the same price each.</summary>
+    public static Recipe Share(Recipe whole, int amount) =>
+        whole with { Amount = amount, Pay = Math.Max(10, (int)Math.Round(whole.Pay * (double)amount / whole.Amount / 10) * 10) };
 
     /// <summary>The same order by midnight tomorrow, for half as much again.</summary>
     public static Recipe Rush(Recipe plain) => plain with { Days = 1, Pay = (int)Math.Round(plain.Pay * 0.15) * 10 };

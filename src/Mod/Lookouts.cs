@@ -23,14 +23,17 @@ internal static class Lookouts
     /// <summary>For the test key: one of the hidden officers.</summary>
     public static Transform? Body => Hidden.Count > 0 && Hidden[0].Officer != null ? Hidden[0].Officer.transform : null;
 
+    /// <summary>One who hasn't been knocked out.</summary>
+    public static Transform? Awake => Hidden.FirstOrDefault(h => h.Officer != null && h.Officer.IsConscious)?.Officer.transform;
+
     public static bool IsHiding(Vector3 point) => Hidden.Any(h => h.Officer != null && Vector3.Distance(h.Officer.transform.position, point) < 6f);
 
     /// <summary>Puts one or two officers near the client and says how many. None if there's no officer or nowhere to stand.</summary>
-    public static int Hide(VipContact client, Vector3 stand, System.Random rng)
+    public static int Hide(VipContact client, Vector3 stand, System.Random rng, int? count = null)
     {
         Release();
         _placedAt = Time.time;
-        foreach (var place in Hideouts.Find(client, stand, rng.Next(1, 3), rng))
+        foreach (var place in Hideouts.Find(client, stand, count ?? rng.Next(1, 3), rng))
         {
             var officer = FromStation(stand) ?? FromTheStreets();
             if (officer == null) break;
@@ -99,6 +102,21 @@ internal static class Lookouts
             var officer = hider.Officer;
             if (officer != null) Hideouts.KeepAt(officer, hider.Spot, stand, Time.time - _placedAt < 5f);
         }
+    }
+
+    /// <summary>Call often. They come over, instead of staying where they are.</summary>
+    public static void WalkTo(Vector3 stand)
+    {
+        foreach (var hider in Hidden)
+            if (hider.Officer is { IsConscious: true } officer && !officer.Movement.IsMoving) officer.Movement.SetDestination(stand);
+    }
+
+    /// <summary>They turn around, and the game takes them back.</summary>
+    public static void WalkOff()
+    {
+        foreach (var hider in Hidden)
+            if (hider.Officer is { IsConscious: true } officer) officer.Movement.SetDestination(hider.Spot);
+        Release();
     }
 
     /// <summary>The meetup's over. The game takes them back to the station once nobody can see them.</summary>

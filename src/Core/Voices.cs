@@ -204,6 +204,42 @@ public static class Voices
 
     public static string Gossip(string teller, string suspect, Random rng) => Styled(Get(teller), Rumours[rng.Next(Rumours.Length)].Replace("{who}", Get(suspect).Name));
 
+    // {when} and {place} are filled in. The list of what everyone wants follows the invitation.
+    private sealed record Host(string Invite, string On, string Thanks, string Missed, string Raided, string Turn);
+
+    private static readonly Dictionary<string, Host> Hosts = new()
+    {
+        [Marlow] = new("hey man im having a party {when}. {place}. bring stuff for everyone and well all pay u", "sweet. everyones gonna be so happy", "best night ever man. everyone chipped in extra for u", "nobody brought anything... we just sat there man", "cops!! everybody run", "oh its my turn. u got my {wants}?"),
+        ["vip_dez"] = new("Yo! Party at my spot {when}! {place}. You're bringing the good stuff, everybody pays.", "Yo, that's what I'm talking about!", "Yo, what a night! Everybody threw in extra for you.", "Yo, nobody got anything! Everybody went home.", "Yo, it's a raid! Run!", "Yo, over here! Got my {wants}?"),
+        ["vip_priya"] = new("I'm having a few friends over {when}: {place}. Would you bring something for everyone? They'll all pay, of course.", "Wonderful! I'll tell everyone.", "What a lovely evening! We all put in a little extra for you.", "We waited all evening. I'm a little sad, honestly.", "Oh no, police! Please, go!", "Hello! Would you have my {wants}?"),
+        ["vip_otis"] = new("I'm throwing a party {when}. My doctor said no, so I didn't invite him. {place}. Bring something for everyone, we'll pay.", "Splendid. I'll try to stay awake past eight.", "Best party since my knees worked. We passed a hat around for you.", "Four people and a bowl of peanuts. That was my party.", "Police! I can't run, but you can!", "Young friend! Any {wants} for me?"),
+        ["vip_june"] = new("Party {when}. {place}. Everyone wants something. Everyone pays.", "Good. Don't be late.", "Well done. There's extra in it for you.", "Nobody got anything. Not a good night.", "Police. Move.", "My turn. {wants}.")
+    };
+
+    /// <summary>The invitation, with everything the crew has to bring.</summary>
+    public static string Invite(string id, bool now, string place, Guest[] guests, Func<string, string> effectName)
+    {
+        var line = Hosts[id].Invite.Replace("{when}", now ? "right now" : "tomorrow, 5pm to 9pm");
+        if (place != "" && (line.Contains(". {place}") || line.Contains("! {place}"))) place = char.ToUpperInvariant(place[0]) + place[1..];
+        var text = line.Replace("{place}", place);
+        foreach (var g in guests)
+            text += $"\n{Get(g.Contact).Name}: {g.Amount} x {And(g.Wanted.Select(effectName), "and")}{string.Concat(g.Banned.Select(b => $", no {effectName(b)}"))} (${g.Pay.ToString("N0", CultureInfo.InvariantCulture)})";
+        return Styled(Get(id), text);
+    }
+
+    public static string PartyOn(string id) => Hosts[id].On;
+    public static string PartyThanks(string id) => Hosts[id].Thanks;
+    public static string PartyMissed(string id) => Hosts[id].Missed;
+    public static string PartyExpired(string id) => Styled(Get(id), "Never mind the party, I found someone else.");
+    public static string PartyHalf(string id) => Styled(Get(id), "Party's over. Not everyone got theirs, but thanks for coming.");
+    public static string PartyRaided(string id) => Hosts[id].Raided;
+
+    /// <summary>What a guest says when they want their order.</summary>
+    public static string MyTurn(string id, string[] wanted, Func<string, string> effectName) => Styled(Get(id), Hosts[id].Turn.Replace("{wants}", And(wanted.Select(effectName), "and")));
+
+    /// <summary>The label on a party's map marker.</summary>
+    public static string PartyMarker(SharedParty p, bool now) => $"{Get(p.Host).Name}'s party, {(now ? "until 9pm" : "from 5pm")}";
+
     private static string Friend(string id) => id == Stranger.Id ? "a friend of mine" : Get(id).Name;
 
     /// <param name="partnerPlace">Where the other client in a job is.</param>
