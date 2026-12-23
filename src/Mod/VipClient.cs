@@ -107,14 +107,31 @@ public abstract class VipContact : NPC
 
     /// <param name="question">The one question, or null once it's been asked.</param>
     /// <param name="still">Checked just before sending, because the other player may have answered in between.</param>
-    internal void TextOffer(string text, string? question, Func<bool> still)
-    {
-        var replies = new List<Response> { Button(Word.Accept, "I'm in"), Button(Word.Pass, "Pass") };
-        if (question != null) replies.Insert(1, Button(Word.Ask, question));
-        Text(text, still, replies.ToArray());
-    }
+    internal void TextOffer(string text, string? question, Func<bool> still) => Text(text, still, ForOffer(question));
 
     internal void TextOpen(string text, Func<bool> still) => Text(text, still, Button(Word.CallOff, "Call it off"));
+
+    /// <summary>The game saves the buttons but doesn't bring them back. This does, without sending the text again.</summary>
+    /// <returns>False if the text isn't there either.</returns>
+    internal bool ShowOfferButtons(string? question) => Show(ForOffer(question));
+
+    /// <inheritdoc cref="ShowOfferButtons"/>
+    internal bool ShowOpenButtons() => Show(Button(Word.CallOff, "Call it off"));
+
+    private Response[] ForOffer(string? question) => question == null
+        ? new[] { Button(Word.Accept, "I'm in"), Button(Word.Pass, "Pass") }
+        : new[] { Button(Word.Accept, "I'm in"), Button(Word.Ask, question), Button(Word.Pass, "Pass") };
+
+    private bool Show(params Response[] replies)
+    {
+        if (Conversation is not { MessageHistoryCount: > 0 } conversation) return false;
+        var list = new Il2CppSystem.Collections.Generic.List<Il2CppScheduleOne.Messaging.Response>();
+        foreach (var reply in replies)
+            list.Add(new Il2CppScheduleOne.Messaging.Response { label = reply.Label, text = reply.Text, callback = reply.OnTriggered });
+        SentButtons = true;
+        conversation.ShowResponses(list, 0f, true);
+        return true;
+    }
 
     /// <summary>For when the order's over: old buttons go away.</summary>
     internal void TextEnd(string? text)

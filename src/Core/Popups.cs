@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace VipOrders.Core;
 
@@ -11,6 +12,8 @@ public static class Popups
         RobberGone = (Mod, "The robber got away"), GotItBack = (Mod, "Got your product back"), NoRoom = (Mod, "Free up a slot first"), NobodyThere = ("Look out", "Nobody to call out");
 
     public static (string Title, string Text) Carrying(string name) => (name, "You've got it all");
+    public static readonly (string Title, string Text) HalfCarried = (Mod, "Enough for one client"), BonusClock = (Mod, "30 min left for bonus");
+    public static (string Title, string Text) Bonus(int amount) => (Mod, $"Bonus: ${amount.ToString("N0", CultureInfo.InvariantCulture)}");
     public static (string Title, string Text) LastDay(string name) => (name, "Meet me by midnight");
     public static (string Title, string Text) Level(int from, int to) => (Mod, to > from ? $"Up to level {to}" : $"Down to level {to}");
 

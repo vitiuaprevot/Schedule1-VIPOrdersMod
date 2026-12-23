@@ -8,10 +8,34 @@ public enum Stage { None, Offered, Open, Done }
 public enum Outcome { Refused, Paid, Busted, Robbed, Returned, Kept }
 public enum Change { None, Expired, Missed }
 
-/// <summary>Times are total in-game minutes. Deadline is 0 until accepted. AnyTime is for test orders. Odd: the text sounds off. MovesTo: the client will change the place to this.</summary>
+/// <summary>The other client in a two-person job.</summary>
+public sealed record Drop(string Contact, string Spot, Kind Kind);
+
+/// <summary>
+/// Times are total in-game minutes. Deadline is 0 until accepted. AnyTime is for test orders. Odd: the text sounds off. MovesTo: the client will change the place to this.
+/// With a Partner it's a two-person job, and Amount and Pay are for each client. Once one of them is done, it goes on as an ordinary order for the other.
+/// BonusUntil: hand over by then for the bonus. HalfPaid: the client who's gone paid up.
+/// </summary>
 public sealed record Order(string Id, string Contact, string[] Wanted, string[] Banned, int Amount, int Pay, int Days,
-    string Spot, Kind Kind, int OfferedAt, int Deadline, bool AnyTime, bool Odd = false, string? MovesTo = null, bool Asked = false);
-public sealed record HandoverRequest(string RequestId, string OrderId, string Seller, int Units, string[] Products);
+    string Spot, Kind Kind, int OfferedAt, int Deadline, bool AnyTime, bool Odd = false, string? MovesTo = null, bool Asked = false,
+    Drop? Partner = null, int BonusUntil = 0, bool HalfPaid = false)
+{
+    /// <summary>Whether this client is part of the order.</summary>
+    public bool Has(string contact) => contact == Contact || contact == Partner?.Contact;
+
+    /// <summary>Every client still waiting, whoever sent the text first.</summary>
+    public Drop[] Drops() => Partner == null ? new[] { new Drop(Contact, Spot, Kind) } : new[] { new Drop(Contact, Spot, Kind), Partner };
+
+    /// <summary>The bad client, or null. There's never more than one.</summary>
+    public Drop? Trap() => Drops().FirstOrDefault(d => d.Kind != Kind.Real);
+
+    /// <summary>What's left once one of a job's two clients is gone.</summary>
+    public Order Without(string contact) => Partner is { } other && contact == Contact
+        ? this with { Contact = other.Contact, Spot = other.Spot, Kind = other.Kind, Partner = null }
+        : this with { Partner = null };
+}
+
+public sealed record HandoverRequest(string RequestId, string OrderId, string Seller, int Units, string[] Products, string Contact);
 public sealed record HandoverResult(string RequestId, string Seller, Outcome Outcome, int Units, int Pay);
 
 /// <summary>What a player can answer by text.</summary>
@@ -23,7 +47,7 @@ public enum Answered { Ignored, Accepted, Passed, TooLate, Asked, CalledOff }
 /// <summary>The host's record of the current order and the crew's level. Only the host changes it.</summary>
 public sealed class OrderBook
 {
-    public const int Day = 1440, OfferLasts = 720, MeetingStarts = 16 * 60;
+    public const int Day = 1440, OfferLasts = 720, MeetingStarts = 16 * 60, BonusLasts = 30;
 
     private readonly Dictionary<string, HandoverResult> _answered = new();
     private readonly Random _rng;
@@ -44,7 +68,7 @@ public sealed class OrderBook
         if (Stage is Stage.Offered or Stage.Open) return false;
         Current = order;
         Stage = Stage.Offered;
-        if (!order.AnyTime) History = new History(History.Orders + 1, order.Kind != Kind.Real, System.Math.Max(0, History.Watched - 1));
+        if (!order.AnyTime) History = new History(History.Orders + 1, order.Trap() != null, System.Math.Max(0, History.Watched - 1));
         return true;
     }
 
@@ -91,7 +115,7 @@ public sealed class OrderBook
         if (_answered.TryGetValue(request.RequestId, out var earlier)) return earlier;
         var order = Current;
         HandoverResult result;
-        if (order == null || Stage != Stage.Open || order.Id != request.OrderId || request.Units != order.Amount
+        if (order == null || Stage != Stage.Open || order.Id != request.OrderId || !order.Has(request.Contact) || request.Units != order.Amount
             || order.MovesTo != null || !MeetingNow(order, now) || request.Products.Length == 0
             || !request.Products.All(p => Suits(order.Wanted, order.Banned, effectsOf(p))))
         {
@@ -99,10 +123,17 @@ public sealed class OrderBook
         }
         else
         {
-            if (order.Kind == Kind.Real && !order.AnyTime) Progress = Progress.Finish();
-            End(now);
-            var outcome = order.Kind switch { Kind.Sting => Outcome.Busted, Kind.Setup => Outcome.Robbed, _ => Outcome.Paid };
-            result = new HandoverResult(request.RequestId, request.Seller, outcome, order.Amount, outcome == Outcome.Paid ? order.Pay : 0);
+            var outcome = order.Drops().First(d => d.Contact == request.Contact).Kind switch { Kind.Sting => Outcome.Busted, Kind.Setup => Outcome.Robbed, _ => Outcome.Paid };
+            bool paid = outcome == Outcome.Paid;
+            // Half of the whole job's price, so as much as one client pays.
+            int bonus = now <= order.BonusUntil ? order.Pay : 0;
+            result = new HandoverResult(request.RequestId, request.Seller, outcome, order.Amount, paid ? order.Pay + bonus : 0);
+            if (order.Partner != null) Current = order.Without(request.Contact) with { HalfPaid = paid, BonusUntil = paid ? now + BonusLasts : 0 };
+            else
+            {
+                if ((paid || order.HalfPaid) && !order.AnyTime) Progress = Progress.Finish();
+                End(now);
+            }
         }
         _answered[request.RequestId] = result;
         return result;
@@ -135,11 +166,12 @@ public sealed class OrderBook
         return _answered[requestId] = result with { Outcome = ending };
     }
 
-    /// <summary>The client leaves because their robber was knocked out before the handover. Costs nothing.</summary>
+    /// <summary>The client leaves because their robber was knocked out before the handover. Costs nothing, and a job goes on with the other client.</summary>
     public bool GiveUp(int now)
     {
         if (Stage != Stage.Open) return false;
-        End(now);
+        if (Current is { Partner: not null } job && job.Trap() is { } trap) Current = job.Without(trap.Contact);
+        else End(now);
         return true;
     }
 
@@ -150,14 +182,14 @@ public sealed class OrderBook
     public void TurnReal()
     {
         if (Current == null) return;
-        Current = Current with { Kind = Kind.Real };
+        Current = Current with { Kind = Kind.Real, Partner = Current.Partner == null ? null : Current.Partner with { Kind = Kind.Real } };
         if (!Current.AnyTime) History = History with { LastBad = false };
     }
 
-    // Not turning up only costs something if the client was real.
+    // Not turning up only costs something if everyone was real and nobody's been served.
     private void WalkAway(int now)
     {
-        if (Current!.Kind == Kind.Real && !Current.AnyTime) Progress = Progress.Miss();
+        if (Current!.Trap() == null && !Current.HalfPaid && !Current.AnyTime) Progress = Progress.Miss();
         End(now);
     }
 

@@ -8,7 +8,7 @@ var foods = new Dictionary<string, string[]> { ["good"] = ["calm", "glow"], ["pl
 string[]? EffectsOf(string id) => foods.GetValueOrDefault(id);
 Order Make(string id = "o1", bool cop = false, bool anyTime = false, int at = 600) => new(id, "vip_dez", ["calm"], ["spicy"], 5, 500, 3, "spot", cop ? Kind.Sting : Kind.Real, at, 0, anyTime);
 OrderBook Open(bool cop = false, bool anyTime = false) { var b = new OrderBook(new Random(1)); b.Offer(Make(cop: cop, anyTime: anyTime)); b.Accept("o1", 600); return b; }
-HandoverRequest Ask(string id, string who = "A", int units = 5, string order = "o1", params string[] products) => new(id, order, who, units, products.Length == 0 ? ["good"] : products);
+HandoverRequest Ask(string id, string who = "A", int units = 5, string order = "o1", params string[] products) => new(id, order, who, units, products.Length == 0 ? ["good"] : products, "vip_dez");
 HandoverResult Give(OrderBook b, HandoverRequest r, int now = FourPm) => b.HandOver(r, now, EffectsOf);
 
 var real = Open();
@@ -30,7 +30,7 @@ Check("a missing effect is refused", Refused(Ask("r1", products: "plain")));
 Check("a banned effect is refused", Refused(Ask("r1", products: "bad")));
 Check("one bad product among good ones is refused", Refused(Ask("r1", products: ["good", "bad"])));
 Check("an unknown product is refused", Refused(Ask("r1", products: "nope")));
-Check("no product is refused", Refused(new HandoverRequest("r1", "o1", "A", 5, [])));
+Check("no product is refused", Refused(new HandoverRequest("r1", "o1", "A", 5, [], "vip_dez")));
 Check("too early in the day is refused", Refused(Ask("r1"), FourPm - 1));
 Check("after the deadline is refused", Refused(Ask("r1"), 4 * Day + FourPm));
 Check("test orders can be met at any hour", Give(Open(anyTime: true), Ask("r1"), 610).Outcome == Outcome.Paid);
@@ -437,6 +437,74 @@ Check("every call-out fits in the pop-up", fits);
 var board = new CallOutBoard();
 Check("each call-out shows once", board.Add(call, 10f) && !board.Add(call, 11f));
 Check("and comes off the map after two minutes", board.Expired(129f).Count == 0 && board.Expired(131f) is ["c1"] && board.Expired(132f).Count == 0 && !board.Add(call, 133f));
+
+// Two-person jobs
+
+Order Pair(Kind lead = Kind.Real, Kind partner = Kind.Real) => Make() with { Kind = lead, Partner = new Drop("vip_june", "docks", partner) };
+OrderBook Job(Kind lead = Kind.Real, Kind partner = Kind.Real) { var b = new OrderBook(new Random(1)); b.Restore(null, Stage.None, new Progress(3, 0), 0); b.Offer(Pair(lead, partner)); b.Accept("o1", 600); return b; }
+HandoverRequest To(string id, string client, string who = "A") => Ask(id, who) with { Contact = client };
+var duo = Job();
+var h1 = Give(duo, To("r1", "vip_june", "B"));
+Check("the first half pays and the order stays open", h1 is { Outcome: Outcome.Paid, Pay: 500, Seller: "B" } && duo.Stage == Stage.Open && duo.Progress == new Progress(3, 0));
+Check("the same client can't be served twice", Give(duo, To("r2", "vip_june")).Outcome == Outcome.Refused && duo.Stage == Stage.Open);
+var h2 = Give(duo, To("r3", "vip_dez"), FourPm + 30);
+Check("the second within 30 minutes pays the bonus too", h2 is { Outcome: Outcome.Paid, Pay: 1000 } && duo.Stage == Stage.Done);
+Check("and the job counts as one order", duo.Progress == new Progress(3, 1));
+Check("the same request still gets the same answer", Give(duo, To("r1", "vip_june", "B")) == h1);
+Check("a minute late pays the normal price", Job() is var slow && Give(slow, To("a", "vip_dez")).Pay == 500 && Give(slow, To("b", "vip_june"), FourPm + 31) is { Outcome: Outcome.Paid, Pay: 500 } && slow.Progress == new Progress(3, 1));
+Check("a client who isn't part of it gets nothing", Give(Job(), To("a", "vip_otis")).Outcome == Outcome.Refused);
+Check("one bad half: the other still pays, with no bonus", Job(partner: Kind.Sting) is var t1 && Give(t1, To("a", "vip_june")).Outcome == Outcome.Busted && t1.Stage == Stage.Open && Give(t1, To("b", "vip_dez")) is { Outcome: Outcome.Paid, Pay: 500 } && t1.Progress == new Progress(3, 1));
+Check("the good half first, then the trap", Job(partner: Kind.Setup) is var t2 && Give(t2, To("a", "vip_dez")).Outcome == Outcome.Paid && Give(t2, To("b", "vip_june")) is { Outcome: Outcome.Robbed, Pay: 0 } && t2.Stage == Stage.Done && t2.Progress == new Progress(3, 1));
+Check("a job with a bad half counts as a bad order", Job(partner: Kind.Sting).History.LastBad && Job(lead: Kind.Sting).History.LastBad && !Job().History.LastBad);
+Check("calling off a real job costs a level, once", Job() is var o1 && o1.Reply("o1", Word.CallOff, FourPm) == Answered.CalledOff && o1.Progress == new Progress(2, 0));
+Check("calling off one with a trap is free", Job(partner: Kind.Sting) is var o2 && o2.Reply("o1", Word.CallOff, FourPm) == Answered.CalledOff && o2.Progress == new Progress(3, 0));
+Check("so is stopping after one paid half", Job() is var o3 && Give(o3, To("a", "vip_dez")).Outcome == Outcome.Paid && o3.PassTime(9 * Day) == Change.Missed && o3.Progress == new Progress(3, 0));
+Check("beating the robber first ends only that half", Job(partner: Kind.Setup) is var g1 && g1.GiveUp(FourPm) && g1.Stage == Stage.Open && g1.Current is { Contact: "vip_dez", Partner: null } && Give(g1, To("a", "vip_dez")).Outcome == Outcome.Paid);
+Check("when the lead leaves, the partner takes over", Job(lead: Kind.Setup) is var g2 && g2.GiveUp(FourPm) && g2.Current is { Contact: "vip_june", Spot: "docks", Kind: Kind.Real, Partner: null });
+Check("a trap with nobody to find turns real", Job(partner: Kind.Sting) is var n1 && Turned(n1) && n1.Current!.Trap() == null && !n1.History.LastBad);
+bool Turned(OrderBook b) { b.TurnReal(); return true; }
+Check("a robbed half can be given back", Job(partner: Kind.Setup) is var g3 && Give(g3, To("a", "vip_june")).Outcome == Outcome.Robbed && g3.GiveBack("a") is { Outcome: Outcome.Returned } && g3.Stage == Stage.Open);
+
+var halfway = Job(); Give(halfway, To("a", "vip_dez"));
+foreach (var (name, book) in new[] { ("a job", Job(partner: Kind.Sting)), ("half a job", halfway) })
+{
+    var after = new OrderBook(new Random(1));
+    Reload(SaveData.From(book, new()))!.ApplyTo(after);
+    Check($"{name} survives saving", Text(after.Current) == Text(book.Current) && after.Stage == Stage.Open);
+}
+var badHalf = new OrderBook(new Random(1));
+new SaveData { Stage = Stage.Open, Level = 2, Order = Pair() with { Partner = new Drop(null!, "docks", Kind.Real) } }.ApplyTo(badHalf);
+Check("a job with a damaged half is dropped", badHalf.Current == null);
+var oldSave = System.Text.Json.JsonSerializer.Deserialize<SaveData>("{\"Stage\":2,\"Order\":{\"Id\":\"o1\",\"Contact\":\"vip_dez\",\"Wanted\":[\"calm\"],\"Banned\":[],\"Amount\":5,\"Pay\":500,\"Days\":3,\"Spot\":\"s\",\"Kind\":0,\"OfferedAt\":1,\"Deadline\":9999,\"AnyTime\":false,\"Odd\":false,\"MovesTo\":null,\"Asked\":false}}")!;
+Check("an order saved by 0.9.2 still loads", Text(oldSave.Order) == Text(oldSave.Order! with { Partner = null, BonusUntil = 0, HalfPaid = false }) && oldSave.Order!.Amount == 5);
+
+var sharedJob = SharedOrder.From(Pair(), Stage.Open);
+Check("the other player sees both places", Text(Wire.ReadOrder(Wire.Write(sharedJob))) == Text(sharedJob) && sharedJob is { PartnerContact: "vip_june", PartnerSpot: "docks" });
+Check("but not which one is bad", Wire.Write(sharedJob) == Wire.Write(SharedOrder.From(Pair(partner: Kind.Sting), Stage.Open)) && Wire.Write(sharedJob) == Wire.Write(SharedOrder.From(Pair(lead: Kind.Setup), Stage.Open)));
+Check("a request says which client", Wire.ReadRequest(Wire.Write(To("a", "vip_june")))!.Contact == "vip_june");
+
+Check("the offer explains the job", everyone.All(v => EveryOffer(Pair() with { Contact = v.Id, Amount = 5, Pay = 600 }).All(t => Has(t, "10", "1,200", "two drops", "5 each", "june", "600 extra", "30 minutes"))));
+Check("and starts a new sentence", everyone.All(v => EveryOffer(Pair() with { Contact = v.Id }).All(t => t.IndexOf("it's two drops", StringComparison.OrdinalIgnoreCase) is var at && ".!?".Contains(t[at - 2]))));
+Check("a stranger partner isn't called Unknown Number", !Voices.Offer(Pair() with { Partner = new Drop(Voices.Stranger.Id, "x", Kind.Real) }, Named, rng).Contains("Unknown"));
+Check("details give both places", Has(Voices.Details(Pair(), "behind the diner", "by the docks"), "behind the diner", "June", "by the docks", "4pm"));
+Check("Marlow stays in lowercase", new[] { Voices.Details(Pair() with { Contact = "vip_marlow" }, "The Diner", "The Docks"), Voices.Offer(Pair() with { Contact = "vip_marlow" }, Named, rng), Voices.StillWaiting("vip_marlow", "The Docks") }.All(t => t == t.ToLowerInvariant()));
+Check("the partner is always someone else", Enumerable.Range(0, 2000).All(_ => Voices.Partner(rng, "vip_dez").Id != "vip_dez" && Voices.Partner(rng, Voices.Stranger.Id) != Voices.Stranger));
+Check("either half can be the bad one", Share(() => Clients.Split(rng, Kind.Sting, true, true) == (Kind.Sting, Kind.Real)) is > 46 and < 54 && Share(() => Clients.Split(rng, Kind.Sting, true, true) == (Kind.Real, Kind.Sting)) is > 46 and < 54);
+Check("but not a regular who hasn't bought anything yet", Enumerable.Range(0, 200).All(_ => Clients.Split(rng, Kind.Setup, false, true) == (Kind.Real, Kind.Setup) && Clients.Split(rng, Kind.Setup, true, false) == (Kind.Setup, Kind.Real)));
+Check("calling it off says why, whichever half was bad", Voices.CalledOff(Pair(partner: Kind.Sting)).Contains("stand down") && Voices.Missed(Pair(partner: Kind.Setup)).Contains("easy money"));
+Check("a good job is good twice", Clients.Split(rng, Kind.Real, true, true) == (Kind.Real, Kind.Real));
+
+Check("1 in 4 orders is a job", Share(() => Clients.IsJob(rng, 2, 2)) is > 22 and < 28);
+Check("never alone or at level 1", Enumerable.Range(0, 500).All(_ => !Clients.IsJob(rng, 5, 1) && !Clients.IsJob(rng, 1, 2)));
+var halves = OrderMaker.Halve(new Recipe(["calm"], [], 15, 3000, 2, "weed", []));
+Check("each half is enough for its price", halves is { Amount: 8, Pay: 1600 } && OrderMaker.Halve(new Recipe(["calm"], [], 10, 1000, 2, "weed", [])) is { Amount: 5, Pay: 500 });
+
+var clock = new Nudges();
+var jobOpen = SharedOrder.From(Pair() with { Deadline = 9 * Day }, Stage.Open);
+var jobHalf = jobOpen with { PartnerContact = "", PartnerSpot = "", BonusUntil = 1030 };
+Check("says once that the clock is running", clock.Next(jobOpen, 1000, () => false) == Nudge.None && clock.Next(jobHalf, 1001, () => false) == Nudge.Bonus && clock.Next(jobHalf, 1002, () => false) == Nudge.None);
+Check("but not once it's too late", new Nudges().Next(jobHalf, 1031, () => false) == Nudge.None);
+Check("job pop-ups fit", new[] { Popups.BonusClock, Popups.HalfCarried, Popups.Bonus(12500) }.All(p => p.Text.Length <= 22 && p.Title.Length <= 22));
 
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;

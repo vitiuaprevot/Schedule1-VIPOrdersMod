@@ -27,6 +27,13 @@ public static class Clients
     public static bool SoundsOff(Random rng, Kind kind, bool regular) =>
         rng.NextDouble() < (kind == Kind.Real ? 1 / 6.0 : regular ? 0.7 : 0.5);
 
+    /// <summary>Whether an order is a two-person job.</summary>
+    public static bool IsJob(Random rng, int level, int players) => level >= 2 && players >= 2 && rng.Next(4) == 0;
+
+    /// <summary>Which of a job's two clients is the bad one, if the job's bad at all.</summary>
+    public static (Kind Lead, Kind Partner) Split(Random rng, Kind kind, bool leadKnown, bool partnerKnown) =>
+        leadKnown && (!partnerKnown || rng.Next(2) == 0) ? (kind, Kind.Real) : (Kind.Real, partnerKnown ? kind : Kind.Real);
+
     /// <summary>Whether the meetup will move. The same for everyone, so it proves nothing.</summary>
     public static bool Moves(Random rng) => rng.Next(4) == 0;
 }

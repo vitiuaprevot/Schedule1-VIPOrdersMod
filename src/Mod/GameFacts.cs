@@ -117,6 +117,16 @@ internal sealed class GameFacts : IKitchen
         return near.Count == 0 ? null : near[rng.Next(near.Count)].StaticGUID;
     }
 
+    /// <summary>A deal location far from this one, for a job's other client, or null.</summary>
+    public static string? PickFar(System.Random rng, string from)
+    {
+        if (Spot(from) is not { } start) return null;
+        var far = Quiet(Spots(true).Where(s => Vector3.Distance(s.CustomerStandPoint.position, start.CustomerStandPoint.position) > FarApart));
+        return far.Count == 0 ? null : far[rng.Next(far.Count)].StaticGUID;
+    }
+
+    private const float FarApart = 80f;
+
     /// <summary>Names of the customers the crew has.</summary>
     public static List<string> Customers()
     {

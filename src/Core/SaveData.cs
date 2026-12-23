@@ -37,6 +37,7 @@ public sealed class SaveData
     {
         bool usable = Order is { Id: not null, Contact: not null, Wanted: not null, Banned: not null, Spot: not null }
             && Enum.IsDefined(typeof(Kind), Order.Kind)
+            && Order.Partner is null or { Contact: not null, Spot: not null, Kind: Kind.Real or Kind.Sting or Kind.Setup }
             && Enum.IsDefined(typeof(Stage), Stage) && Stage != Stage.None;
         book.Restore(usable ? Order : null, usable ? Stage : Stage.None,
             new Progress(Levels.Get(Level).Number, Math.Clamp(Finished, 0, 1)), Math.Max(0, NextOfferAt), new History(Math.Max(0, Orders), LastBad, Math.Clamp(Watched, 0, 3)));

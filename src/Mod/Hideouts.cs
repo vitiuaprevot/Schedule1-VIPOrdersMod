@@ -32,13 +32,16 @@ internal static class Hideouts
     /// <summary>Keeps someone standing at their spot, watching the client, unless they're busy with something else.</summary>
     public static void KeepAt(NPC who, Vector3 spot, Vector3 watch, bool justPlaced)
     {
-        if (!who.IsConscious || who.Avatar.Ragdolled || (!justPlaced && who.Behaviour.activeBehaviour != null)) return;
+        if (!who.IsConscious || who.Avatar.Ragdolled || (!justPlaced && Busy(who))) return;
         float strayed = Vector3.Distance(who.transform.position, spot);
         // Leaving a building can put them back at its door, so they may need placing again at first.
         if (strayed > 6f && (justPlaced || !VipOrdersMod.AnyoneWithin(40f, who.transform.position))) who.Movement.Warp(spot);
         else if (strayed > 1.5f) who.Movement.SetDestination(spot);
         else who.Movement.FacePoint(watch, 0.5f);
     }
+
+    // Their daily routine doesn't count, or it would walk them away from the spot.
+    private static bool Busy(NPC who) => who.Behaviour.activeBehaviour is { } doing && doing.TryCast<Il2CppScheduleOne.NPCs.Behaviour.ScheduleBehaviour>() == null;
 
     public static List<Place> Find(VipContact client, Vector3 stand, int count, System.Random rng) =>
         client.gameObject.GetComponent<NPC>() is { } npc ? Find(npc, stand, count, rng) : new();

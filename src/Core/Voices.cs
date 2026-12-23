@@ -79,6 +79,13 @@ public static class Voices
 
     public static bool IsClient(string id) => id == Stranger.Id || Regulars.Any(v => v.Id == id);
 
+    /// <summary>Who else is in on a job.</summary>
+    public static Voice Partner(Random rng, string lead)
+    {
+        var free = Regulars.Append(Stranger).Where(v => v.Id != lead).ToList();
+        return free[rng.Next(free.Count)];
+    }
+
     /// <summary>A regular half the time, but never the one who ordered last.</summary>
     public static Voice Pick(Random rng, string? lastRegular)
     {
@@ -92,19 +99,27 @@ public static class Voices
         var voice = Get(order.Contact);
         string but = order.Banned.Length == 0 ? "" : voice.But.Replace("{banned}", And(order.Banned.Select(effectName), "or"));
         var offers = order.Odd ? voice.OddOffers : voice.Offers;
+        bool job = order.Partner != null;
+        string Money(int amount) => amount.ToString("N0", CultureInfo.InvariantCulture);
         var text = offers[rng.Next(offers.Length)]
-            .Replace("{amount}", order.Amount.ToString(CultureInfo.InvariantCulture))
+            .Replace("{amount}", (job ? order.Amount * 2 : order.Amount).ToString(CultureInfo.InvariantCulture))
             .Replace("{wants}", And(order.Wanted.Select(effectName), "and"))
             .Replace("{but}", but)
-            .Replace("{pay}", order.Pay.ToString("N0", CultureInfo.InvariantCulture))
+            .Replace("{pay}", Money(job ? order.Pay * 2 : order.Pay))
             .Replace("{days}", $"{order.Days} days");
+        if (job && !".!?".Contains(text[^1])) text += ".";
+        if (job) text += $" It's two drops, {order.Amount} each: me and {Friend(order.Partner!.Contact)}. Do both within {OrderBook.BonusLasts} minutes of each other and there's ${Money(order.Pay)} extra.";
         return order.Odd ? text : Styled(voice, text);
     }
 
-    public static string Details(Order order, string place)
+    private static string Friend(string id) => id == Stranger.Id ? "a friend of mine" : Get(id).Name;
+
+    /// <param name="partnerPlace">Where the other client in a job is.</param>
+    public static string Details(Order order, string place, string? partnerPlace = null)
     {
         var voice = Get(order.Contact);
-        return Styled(voice, voice.Details.Replace("{place}", place));
+        return Styled(voice, voice.Details.Replace("{place}", place)
+            + (order.Partner is { } partner && partnerPlace != null ? $" And {Friend(partner.Contact)} will be here: {partnerPlace}." : ""));
     }
 
     internal static string Styled(Voice voice, string text) => voice.Id == Marlow ? text.ToLowerInvariant() : text;
@@ -122,8 +137,11 @@ public static class Voices
 
     public static string NewPlace(string id, string place) => Styled(Get(id), $"Change of plan. Meet me here instead: {place}.");
 
+    /// <summary>From the client who's left once the one who set up the job is gone.</summary>
+    public static string StillWaiting(string id, string place) => Styled(Get(id), $"I'm the other drop. I'm still waiting here: {place}.");
+
     /// <summary>After the crew calls it off. This is how they find out whether they were right.</summary>
-    public static string CalledOff(Order order) => order.Kind switch
+    public static string CalledOff(Order order) => order.Trap()?.Kind switch
     {
         Kind.Sting => "All units, stand down. They're not coming. ...Wrong chat.",
         Kind.Setup => "Go home, bro, they're not coming. No easy money tonight. ...Wrong chat.",
@@ -131,7 +149,7 @@ public static class Voices
     };
 
     /// <summary>When nobody turned up before the deadline.</summary>
-    public static string Missed(Order order) => order.Kind == Kind.Real ? Get(order.Contact).Missed : CalledOff(order);
+    public static string Missed(Order order) => order.Trap() == null ? Get(order.Contact).Missed : CalledOff(order);
 
     public static string AfterTail(string id, TailEnd end) => Styled(Get(id), end switch
     {

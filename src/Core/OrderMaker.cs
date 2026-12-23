@@ -61,6 +61,13 @@ public static class OrderMaker
             Pay(kitchen, product, kitchen.Start(product), level), level.Days, product, Array.Empty<string>());
     }
 
+    /// <summary>One client's share of a two-person job. An odd amount rounds up, and so does its price.</summary>
+    public static Recipe Halve(Recipe whole)
+    {
+        int amount = (whole.Amount + 1) / 2;
+        return whole with { Amount = amount, Pay = Math.Max(10, (int)Math.Round(whole.Pay * (double)amount / whole.Amount / 10) * 10) };
+    }
+
     private static int Pay(IKitchen kitchen, string product, IReadOnlyList<string> effects, Level level) =>
         Math.Max(10, (int)Math.Round(kitchen.Value(product, effects) * level.Amount * level.Pay / 10) * 10);
 

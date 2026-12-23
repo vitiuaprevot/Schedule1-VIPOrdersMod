@@ -41,6 +41,7 @@ internal static class Robber
     public static bool Hold(Vector3 stand)
     {
         if (_goon == null || !_goon.IsConscious) return false;
+        Routine(_goon, false);
         Hideouts.KeepAt(_goon, _spot, stand, Time.time - _placedAt < 5f);
         return true;
     }
@@ -78,6 +79,9 @@ internal static class Robber
 
     /// <summary>For the test key: where the robber is during a fight.</summary>
     public static Transform? Body => Fighting && _goon != null ? _goon.transform : null;
+
+    /// <summary>For the test key: the robber before the handover.</summary>
+    public static Transform? Hiding => !Fighting && _goon != null ? _goon.transform : null;
 
     /// <summary>For the test key. The same knockout as losing a fight.</summary>
     public static bool KnockOut()
@@ -128,6 +132,15 @@ internal static class Robber
         MelonLogger.Msg($"The robber goes for the seller, {Vector3.Distance(_goon.transform.position, _seller.transform.position):F0} m away.");
     }
 
+    // Thugs have a daily routine, which would walk them out of hiding.
+    private static void Routine(CartelGoon goon, bool on)
+    {
+        var routine = goon.GetComponentInChildren<Il2CppScheduleOne.NPCs.NPCScheduleManager>(true);
+        if (routine == null || routine.ScheduleEnabled == on) return;
+        if (on) routine.EnableSchedule();
+        else routine.DisableSchedule();
+    }
+
     private static void Clean()
     {
         for (int i = Leaving.Count - 1; i >= 0; i--)
@@ -138,6 +151,7 @@ internal static class Robber
                 if (to is { } point && goon.IsConscious && Vector3.Distance(goon.transform.position, point) > 3f) goon.Movement.SetDestination(point);
                 continue;
             }
+            if (goon != null) Routine(goon, true);
             if (goon != null && goon.IsGoonSpawned) goon.Despawn();
             Leaving.RemoveAt(i);
         }

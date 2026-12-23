@@ -20,6 +20,9 @@ internal static class Lookouts
 
     private static float _placedAt;
 
+    /// <summary>For the test key: one of the hidden officers.</summary>
+    public static Transform? Body => Hidden.Count > 0 && Hidden[0].Officer != null ? Hidden[0].Officer.transform : null;
+
     /// <summary>Puts one or two officers near the client and says how many. None if there's no officer or nowhere to stand.</summary>
     public static int Hide(VipContact client, Vector3 stand, System.Random rng)
     {

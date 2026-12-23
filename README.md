@@ -4,7 +4,7 @@ A mod for [Schedule I](https://store.steampowered.com/app/3164500/Schedule_I/) w
 
 This is an unofficial fan-made mod. It isn't made or supported by the game's developer.
 
-**Status: 0.9.2 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers and tails are in. It's been tested in the game by one player, apart from pointing people out, which is new. Co-op hasn't been tried yet, so back up your saves first.
+**Status: 0.9.3 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers, tails and two-person jobs are in. It's been tested in the game by one player. Co-op hasn't been tried yet, so back up your saves first.
 
 ## How it works
 
@@ -19,6 +19,7 @@ This is an unofficial fan-made mod. It isn't made or supported by the game's dev
 - **Watch your back:** after some real deals, someone follows the seller. Get far away to lose them. Lead them to a property you own and your next three orders are twice as likely to be cops.
 - **Call it off** by text if you don't like it. That's free if it was a cop or a robber, but counts as a missed deadline if the client was real. They'll tell you which.
 - **Plans change:** about 1 in 4 meetups move to a new place when you first get close.
+- **Two-person jobs:** with two or more players in the game, about 1 in 4 orders from level 2 has two clients at two places far apart, each wanting half. Hand over both within 30 in-game minutes (about 30 seconds) of each other for 50% extra. Slower than that, or alone, the second half still pays its normal price. If it's a trap, only one of the two clients is bad.
 - **In co-op,** either player can answer the texts, hand over the order and get paid. The first answer counts.
 
 Your orders are kept with the host's save. Removing the mod loses only the current order and your level.
@@ -39,7 +40,8 @@ The first order arrives the day after you load a save with the mod. To test it s
 - **Shift+F7** for a real order, also nearby and at any hour
 - **F8** for an undercover cop, who asks for something you're carrying (5 units, packaged). **Shift+F8** for one who changes the meeting place
 - **F10** for a robber, who also asks for something you're carrying. **Shift+F10** to be followed
-- **F9** to write where you're standing to the log
+- **F5** for a two-person job, which you can do alone by pressing **F6** to jump between the clients. **Shift+F5** for one where one of the clients is bad
+- **F9** to write where you're standing to the log, and **Shift+F9** to go to someone who's hiding
 
 ## Settings
 
