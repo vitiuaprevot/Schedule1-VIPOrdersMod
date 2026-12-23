@@ -19,11 +19,11 @@ namespace VipOrders;
 
 /// <summary>
 /// The host's game makes the orders and decides every handover. The other player's game shows the order and asks.
-/// Test keys for the host: F7 an easy order (Calming), Shift+F7 a real one, F8 a cop, Shift+F8 a cop who changes the place, F10 a robber, Shift+F10 someone following you, F9 writes down where you're standing.
+/// Test keys for the host, if they're on in the settings: F7 an easy order (Calming), Shift+F7 a real one, F8 a cop, Shift+F8 a cop who changes the place, F10 a robber, Shift+F10 someone following you, F9 writes down where you're standing.
 /// </summary>
 public sealed class VipOrdersMod : MelonMod
 {
-    public const string Version = "0.4.2";
+    public const string Version = "0.9.0";
     private const float LeaveDistance = 30f, MoveDistance = 45f;
 
     private readonly System.Random _rng = new();
@@ -45,6 +45,7 @@ public sealed class VipOrdersMod : MelonMod
 
     public override void OnInitializeMelon()
     {
+        Settings.Load();
         VipContact.HandoverChosen += c => Safely("hand over", () => AskToHandOver(c));
         VipContact.Replied += (c, word) => Safely("reply", () => TapReply(c, word));
     }
@@ -79,7 +80,7 @@ public sealed class VipOrdersMod : MelonMod
     public override void OnUpdate()
     {
         if (!_inGame || GamePlayer.Local == null) return;
-        if (_ready && IsHost && Keyboard.current is { } keys)
+        if (Settings.TestKeys && _ready && IsHost && Keyboard.current is { } keys)
         {
             if (keys.f7Key.wasPressedThisFrame) Safely("start an order", () => StartOrder(keys.shiftKey.isPressed ? Test.Real : Test.Easy));
             if (keys.f8Key.wasPressedThisFrame) Safely("start a cop order", () => StartOrder(keys.shiftKey.isPressed ? Test.MovingSting : Test.Sting));
@@ -107,6 +108,17 @@ public sealed class VipOrdersMod : MelonMod
         if (_order is { Stage: Stage.Offered or Stage.Open } order) VipContact.Find(order.Contact)?.ConnectReplies();
         ShowMarker();
         if (_gettingBack) GetBack();
+        if (Settings.Reminders) Remind();
+    }
+
+    private readonly Nudges _nudges = new();
+
+    private void Remind()
+    {
+        var nudge = _nudges.Next(_order, GameFacts.Now, () => Inventory.Pick(_order!) != null);
+        if (nudge == Nudge.None) return;
+        var name = Voices.Get(_order!.Contact).Name;
+        Notify(nudge == Nudge.Carrying ? $"You've got {name}'s whole order" : $"Last chance to meet {name}: midnight");
     }
 
     private const string MarkerId = "vip_orders_meetup";
@@ -115,7 +127,7 @@ public sealed class VipOrdersMod : MelonMod
     /// <summary>Marks the meetup on this player's map while the order is on.</summary>
     private void ShowMarker()
     {
-        var open = _order is { Stage: Stage.Open } ? _order : null;
+        var open = Settings.Marker && _order is { Stage: Stage.Open } ? _order : null;
         var wanted = open == null ? null : $"{open.Id} {open.Spot}";
         if (_marked == wanted) return;
         MapPOIManager.Remove(MarkerId);

@@ -4,7 +4,7 @@ A mod for [Schedule I](https://store.steampowered.com/app/3164500/Schedule_I/) w
 
 This is an unofficial fan-made mod. It isn't made or supported by the game's developer.
 
-**Status: 0.4.2 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers and tails are in. The cops, robbers and tails haven't been tried in the game yet, and co-op hasn't been confirmed, so back up your saves first.
+**Status: 0.9.0 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers and tails are in. The cops, robbers and tails haven't been tried in the game yet, and co-op hasn't been confirmed, so back up your saves first.
 
 ## How it works
 
@@ -31,7 +31,7 @@ Everyone in the game needs the same version of all of these. You need the normal
 3. Download [`SteamNetworkLib-IL2Cpp.dll`](https://github.com/ifBars/SteamNetworkLib/releases/tag/v1.6.0) 1.6.0, **rename it to `SteamNetworkLib.dll`**, and put it in the `UserLibs` folder (not `Mods`).
 4. Put [`VipOrders.dll`](download/VipOrders.dll) in the `Mods` folder.
 
-The first order arrives the day after you load a save with the mod. To test it sooner, the host can press:
+The first order arrives the day after you load a save with the mod. To test it sooner, turn on `TestKeys` (see Settings) and the host can press:
 
 - **F7** for an easy order: 5 units with Calming, which OG Kush already has. The client waits at the nearest deal spot, at any hour
 - **Shift+F7** for a real order, also nearby and at any hour
@@ -39,11 +39,19 @@ The first order arrives the day after you load a save with the mod. To test it s
 - **F10** for a robber, who also asks for something you're carrying. **Shift+F10** to be followed
 - **F9** to write where you're standing to the log
 
+## Settings
+
+Start the game once with the mod, close it, and open `UserData\MelonPreferences.cfg` in the game folder. Under `[VipOrders]`:
+
+- `TestKeys` (normally `false`): the keys above, for the host
+- `MapMarker` (normally `true`): shows the meetup on your map
+- `Reminders` (normally `true`): says when you're carrying the whole order, and when it's the last day
+
 Saves are in `%USERPROFILE%\AppData\LocalLow\TVGS\Schedule I\Saves`.
 
 ## What's planned
 
-- Settings and small improvements, then a full co-op test before 1.0.
+- A full co-op test, then 1.0.
 
 Pairs well with [Mix Calculator](https://github.com/vitiuaprevot/Schedule1-MixCalculatorMod), which helps you work out the mix.
 
