@@ -2,12 +2,10 @@ using System;
 using System.Linq;
 using Il2CppFishNet;
 using MelonLoader;
-using S1API.Law;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using VipOrders.Core;
 using GamePlayer = Il2CppScheduleOne.PlayerScripts.Player;
-using ModPlayer = S1API.Entities.Player;
 
 [assembly: MelonInfo(typeof(VipOrders.VipOrdersMod), "VIP Orders", VipOrders.VipOrdersMod.Version, "vitiuaprevot")]
 [assembly: MelonGame("TVGS", "Schedule I")]
@@ -17,7 +15,7 @@ namespace VipOrders;
 /// <summary>0.1: a co-op test. The host presses F7 for a real client or F8 for a cop.</summary>
 public sealed class VipOrdersMod : MelonMod
 {
-    public const string Version = "0.1.1";
+    public const string Version = "0.1.2";
     private const int TestAmount = 5, TestPay = 500;
 
     private readonly OrderBook _book = new();
@@ -130,18 +128,15 @@ public sealed class VipOrdersMod : MelonMod
         Share();
         if (result.Outcome == Outcome.Busted)
         {
-            var seller = ModPlayer.All.FirstOrDefault(p => CodeOf(p) == result.Seller);
-            LoggerInstance.Msg(seller == null ? "Couldn't find the seller to send police after." : "Police called on the seller.");
-            if (seller != null) LawManager.CallPolice(seller);
+            var seller = GamePlayer.PlayerList.ToArray().FirstOrDefault(p => p.PlayerCode == result.Seller);
+            if (seller != null && Client is { } client) MelonCoroutines.Start(Sting.Spring(seller, client));
+            else LoggerInstance.Warning("Couldn't find the seller to send police after.");
         }
         return result;
     }
 
     private readonly System.Collections.Generic.HashSet<string> _sent = new();
     private bool NewAnswer(string requestId) => _sent.Add(requestId);
-
-    private static string? CodeOf(ModPlayer player) =>
-        GamePlayer.PlayerList.ToArray().FirstOrDefault(p => p.transform == player.Transform)?.PlayerCode;
 
     // Whoever hands it over
 
@@ -171,7 +166,7 @@ public sealed class VipOrdersMod : MelonMod
             return;
         }
         Client?.Say("Police! Don't move!");
-        ModPlayer.Local.CrimeData.SetPursuitLevel(PursuitLevel.Arresting);
+        Sting.MakeWanted(GamePlayer.Local);
     }
 
     private string? _lastError;

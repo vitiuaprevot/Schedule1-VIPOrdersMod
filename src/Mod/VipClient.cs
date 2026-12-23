@@ -11,13 +11,15 @@ public sealed class VipClient : NPC
 {
     private const string Talk = "vip_orders_talk";
 
+    internal static readonly Vector3 Home = new(-50f, 1.06f, 70f);
+
     internal static event Action? HandoverChosen;
 
     public override bool IsPhysical => true;
 
     protected override void ConfigurePrefab(NPCPrefabBuilder builder) =>
         builder.WithIdentity("vip_orders_client", "Unknown", "Number")
-            .WithSpawnPosition(new Vector3(-50f, 1.06f, 70f))
+            .WithSpawnPosition(Home)
             .WithAppearanceDefaults(a =>
             {
                 a.Gender = 0.2f;

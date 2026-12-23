@@ -4,7 +4,7 @@ A mod for [Schedule I](https://store.steampowered.com/app/3164500/Schedule_I/) w
 
 This is an unofficial fan-made mod. It isn't made or supported by the game's developer.
 
-**Status: 0.1 is a co-op test, not the real mod yet.** It has one test client, one order and one police chase, to find out whether meeting a client in person works with two players. It hasn't been tested in the game yet, so back up your saves first.
+**Status: 0.1 is a co-op test, not the real mod yet.** It has one test client, one order and one police chase, to find out whether meeting a client in person works with two players. The order, handoff and payment work solo. The police chase and co-op haven't been confirmed yet, so back up your saves first.
 
 ## Try the test version
 
@@ -19,7 +19,7 @@ Then, in a loaded save, the host presses **F7** for a real client or **F8** for 
 
 1. A text arrives. Tap **I'm in**, and the client appears in front of the host.
 2. Either player talks to them while carrying 5 units of any packaged product.
-3. A real client pays $500. A cop takes the product and calls the police.
+3. A real client pays $500. A cop takes the product, and a real officer takes their place and tries to arrest whoever handed it over.
 
 Saves are in `%USERPROFILE%\AppData\LocalLow\TVGS\Schedule I\Saves`.
 
