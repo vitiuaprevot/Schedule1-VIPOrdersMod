@@ -3,13 +3,13 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>VipOrders</AssemblyName>
     <RootNamespace>VipOrders</RootNamespace>
-    <Version>0.1.2</Version>
+    <Version>0.2.0</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <CheckEolTargetFramework>false</CheckEolTargetFramework>
     <!-- Builds against the .NET 6 runtime on this PC, so no packages are downloaded. -->
     <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
-    <NoWarn>$(NoWarn);MSB3277;CS1701;CS1702</NoWarn>
+    <NoWarn>$(NoWarn);MSB3277;CS1701;CS1702;CA1416</NoWarn>
     <Game>C:\Program Files (x86)\Steam\steamapps\common\Schedule I</Game>
     <Net6>C:\Program Files\dotnet\shared\Microsoft.NETCore.App\6.0.36</Net6>
   </PropertyGroup>

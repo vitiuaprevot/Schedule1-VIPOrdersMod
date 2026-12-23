@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Il2CppFishNet;
+using Il2CppScheduleOne.Persistence;
 using MelonLoader;
+using S1API.GameTime;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using VipOrders.Core;
@@ -12,41 +15,63 @@ using GamePlayer = Il2CppScheduleOne.PlayerScripts.Player;
 
 namespace VipOrders;
 
-/// <summary>0.1: a co-op test. The host presses F7 for a real client or F8 for a cop.</summary>
+/// <summary>
+/// The host's game makes the orders and decides every handover. The other player's game shows the order and asks.
+/// Test keys for the host: F7 a real order, F8 a cop, F9 writes down where you're standing.
+/// </summary>
 public sealed class VipOrdersMod : MelonMod
 {
-    public const string Version = "0.1.2";
-    private const int TestAmount = 5, TestPay = 500;
+    public const string Version = "0.2.0";
+    private const float LeaveDistance = 30f;
 
-    private readonly OrderBook _book = new();
+    private readonly System.Random _rng = new();
+    private readonly OrderBook _book;
     private readonly CrewLink _link = new(Version);
+    private readonly HashSet<string> _answered = new();
+    private Dictionary<string, string[]> _lastOrders = new();
     private SharedOrder? _order;
-    private string? _waitingFor;
+    private string? _waitingFor, _lastError, _lastProblem;
     private float _waitingUntil, _nextTick;
-    private bool _inGame;
+    private int _tryAgainAt;
+    private bool _inGame, _ready;
+    private VipContact? _atMeetup;
+
+    public VipOrdersMod() => _book = new OrderBook(_rng);
 
     private static bool IsHost => InstanceFinder.IsServer;
-    private static VipClient? Client => S1API.Entities.NPC.Get<VipClient>() as VipClient;
 
-    public override void OnInitializeMelon() => VipClient.HandoverChosen += AskToHandOver;
+    public override void OnInitializeMelon()
+    {
+        VipContact.HandoverChosen += c => Safely("hand over", () => AskToHandOver(c));
+        VipContact.Accepted += c => Safely("accept", () => Accept(c));
+        VipContact.Passed += c => Safely("pass", () => Pass(c));
+    }
 
     public override void OnSceneWasInitialized(int buildIndex, string sceneName)
     {
         if (sceneName is not ("Main" or "Menu")) return;
         _inGame = sceneName == "Main";
+        _ready = false;
         _book.Clear();
+        _lastOrders = new();
         _order = null;
         _waitingFor = null;
-        if (!_inGame) _link.Dispose();
+        _atMeetup = null;
+        _tryAgainAt = 0;
+        _answered.Clear();
+        if (_inGame) return;
+        VipSave.Data = null;
+        _link.Dispose();
     }
 
     public override void OnUpdate()
     {
         if (!_inGame || GamePlayer.Local == null) return;
-        if (IsHost && Keyboard.current is { } keys)
+        if (_ready && IsHost && Keyboard.current is { } keys)
         {
-            if (keys.f7Key.wasPressedThisFrame) Safely("start an order", () => StartOrder(false));
-            if (keys.f8Key.wasPressedThisFrame) Safely("start a cop order", () => StartOrder(true));
+            if (keys.f7Key.wasPressedThisFrame) Safely("start an order", () => StartOrder(true, false));
+            if (keys.f8Key.wasPressedThisFrame) Safely("start a cop order", () => StartOrder(true, true));
+            if (keys.f9Key.wasPressedThisFrame) LoggerInstance.Msg($"You're at {GamePlayer.Local.transform.position:F2}.");
         }
         if (Time.unscaledTime < _nextTick) return;
         _nextTick = Time.unscaledTime + 0.5f;
@@ -55,121 +80,209 @@ public sealed class VipOrdersMod : MelonMod
 
     private void Tick()
     {
-        _link.Tick();
-        if (IsHost)
+        if (!_ready)
         {
-            foreach (var text in _link.Requests)
-                if (Wire.ReadRequest(text) is { } request) Answer(request);
+            if (LoadManager.Instance == null || !LoadManager.Instance.IsGameLoaded) return;
+            if (IsHost) Restore();
+            _ready = true;
+        }
+        _link.Tick();
+        if (IsHost) HostTick();
+        else GuestTick();
+    }
+
+    // Host
+
+    private void Restore()
+    {
+        if (VipSave.Data is not { } saved) return;
+        saved.ApplyTo(_book);
+        _lastOrders = saved.LastOrders ?? new();
+        LoggerInstance.Msg($"Loaded: level {_book.Progress.Level}, order {_book.Stage}, next order at minute {_book.NextOfferAt} (now {GameFacts.Now}).");
+    }
+
+    private void HostTick()
+    {
+        int now = GameFacts.Now;
+        foreach (var text in _link.Requests)
+            if (Wire.ReadRequest(text) is { } request && _answered.Add(request.RequestId)) _link.Result = Wire.Write(Answer(request));
+
+        var change = _book.PassTime(now);
+        if (change != Change.None)
+        {
+            LoggerInstance.Msg($"Order {_book.Current!.Id}: {change}. Level {_book.Progress.Level}.");
+            var contact = VipContact.Find(_book.Current.Contact);
+            contact?.SendTextMessage(change == Change.Missed ? contact.Voice.Missed : "Never mind, I found someone else.");
+        }
+        if (_book.Stage is Stage.None or Stage.Done && _book.NextOfferAt > 0 && now >= _book.NextOfferAt && now >= _tryAgainAt && !TimeManager.SleepInProgress)
+            StartOrder(false, false);
+        MoveClient(now);
+        Publish();
+    }
+
+    private void StartOrder(bool test, bool cop)
+    {
+        if (_link.VersionProblem() is { } problem)
+        {
+            if (test || problem != _lastProblem) LoggerInstance.Warning(problem);
+            _lastProblem = problem;
             return;
         }
-        var order = Wire.ReadOrder(_link.Order);
-        if (order != null && order != _order) { _order = order; LoggerInstance.Msg($"Order from the host: {order}"); }
+        if (_book.Stage is Stage.Offered or Stage.Open) { LoggerInstance.Msg("There's already an order going."); return; }
+        int now = GameFacts.Now;
+        _tryAgainAt = now + OrderBook.Day;
+
+        var kitchen = new GameFacts();
+        var recipe = OrderMaker.Make(kitchen, Levels.Get(cop ? 1 : _book.Progress.Level), _rng);
+        var spot = GameFacts.PickSpot(_rng, test ? GamePlayer.Local.transform.position : null);
+        string? last = _book.Current?.Contact;
+        var contact = VipContact.Find(cop ? Voices.Stranger.Id : Voices.Pick(_rng, last).Id);
+        if (recipe == null || spot == null || contact == null)
+        {
+            LoggerInstance.Warning($"Can't make an order yet (mix: {recipe != null}, place: {spot != null}, client: {contact != null}).");
+            return;
+        }
+        // A cop test order takes whatever the host is already carrying.
+        if (cop && Inventory.AnyEffect() is { } carried) recipe = recipe with { Wanted = new[] { carried }, Banned = Array.Empty<string>() };
+
+        var order = new Order(Guid.NewGuid().ToString("N")[..8], contact.Voice.Id, recipe.Wanted, recipe.Banned, recipe.Amount, recipe.Pay,
+            recipe.Days, spot, cop, now, 0, test);
+        if (!_book.Offer(order)) return;
+        LoggerInstance.Msg($"Order {order.Id} from {contact.Voice.Name}: {order.Amount} x [{string.Join(", ", order.Wanted)}], not [{string.Join(", ", order.Banned)}], ${order.Pay}. "
+            + $"One way: {recipe.Product} + {string.Join(" + ", recipe.Ingredients)}.");
+        contact.TextOffer(Voices.Offer(order, kitchen.EffectName));
+        Publish();
+    }
+
+    private void Accept(VipContact contact)
+    {
+        if (!IsHost) return;
+        var order = _book.Current;
+        if (order == null || order.Contact != contact.Voice.Id || !_book.Accept(order.Id, GameFacts.Now))
+        {
+            contact.SendTextMessage("Too late, I'm sorted.");
+            return;
+        }
+        LoggerInstance.Msg($"Order {order.Id} accepted. Deadline: minute {_book.Current!.Deadline} (now {GameFacts.Now}).");
+        contact.SendTextMessage(Voices.Details(order, GameFacts.Spot(order.Spot)?.GetDescription() ?? "the usual spot"));
+        MoveClient(GameFacts.Now);
+        Publish();
+    }
+
+    private void Pass(VipContact contact)
+    {
+        if (!IsHost || _book.Current is not { } order || order.Contact != contact.Voice.Id || !_book.Pass(order.Id, GameFacts.Now)) return;
+        LoggerInstance.Msg($"Order {order.Id} passed.");
+        Publish();
+    }
+
+    /// <summary>Brings the client to the meetup during its hours, and sends them home once nobody's close enough to see it.</summary>
+    private void MoveClient(int now)
+    {
+        var order = _book.Current;
+        var due = order != null && _book.Stage == Stage.Open && OrderBook.MeetingNow(order, now) ? VipContact.Find(order.Contact) : null;
+        if (_atMeetup != null && _atMeetup != due)
+        {
+            var at = _atMeetup.Position;
+            if (GamePlayer.PlayerList.ToArray().Any(p => p != null && Vector3.Distance(p.transform.position, at) < LeaveDistance)) return;
+            _atMeetup.Movement.Warp(_atMeetup.Home);
+            _atMeetup = null;
+        }
+        if (due == null || _atMeetup == due || GameFacts.Spot(order!.Spot) is not { } spot) return;
+        var stand = spot.CustomerStandPoint;
+        due.Movement.Warp(stand.position);
+        due.Movement.FacePoint(stand.position + stand.forward * 2f);
+        _atMeetup = due;
+        LoggerInstance.Msg($"{due.Voice.Name} is waiting at {stand.position:F1}: {spot.GetDescription()}.");
+    }
+
+    /// <summary>Keeps the save and the other player up to date.</summary>
+    private void Publish()
+    {
+        VipSave.Data = SaveData.From(_book, _lastOrders);
+        _order = _book.Current is { } o ? SharedOrder.From(o, _book.Stage) : null;
+        var text = _order == null ? "" : Wire.Write(_order);
+        if (_link.InCrew && _link.Order != text) _link.Order = text;
+    }
+
+    private HandoverResult Answer(HandoverRequest request)
+    {
+        var result = _book.HandOver(request, GameFacts.Now, GameFacts.EffectsOf);
+        LoggerInstance.Msg($"Handover: {result}. Level {_book.Progress.Level}.");
+        if (result.Outcome == Outcome.Refused) return result;
+        var order = _book.Current!;
+        if (result.Outcome == Outcome.Paid && order.Contact != Voices.Stranger.Id) _lastOrders[order.Contact] = order.Wanted;
+        if (result.Outcome == Outcome.Busted)
+        {
+            var seller = GamePlayer.PlayerList.ToArray().FirstOrDefault(p => p.PlayerCode == result.Seller);
+            if (seller != null && VipContact.Find(order.Contact) is { } client) MelonCoroutines.Start(Sting.Spring(seller, client));
+            else LoggerInstance.Warning("Couldn't find the seller to send police after.");
+        }
+        Publish();
+        return result;
+    }
+
+    // The other player
+
+    private void GuestTick()
+    {
+        _order = Wire.ReadOrder(_link.Order);
         if (_waitingFor == null) return;
         if (Wire.ReadResult(_link.Result) is { } result && result.RequestId == _waitingFor) Finish(result);
         else if (Time.unscaledTime > _waitingUntil)
         {
             LoggerInstance.Warning("The host didn't answer the handover. Nothing was taken.");
-            _waitingFor = null;
-            Client?.Say("Something's off. Try me again.");
+            StopWaiting();
+            _talkingTo?.Say("Something's off. Try me again.");
         }
     }
-
-    // Host
-
-    private void StartOrder(bool cop)
-    {
-        var client = Client;
-        if (client == null) { LoggerInstance.Warning("The client hasn't spawned."); return; }
-        if (_link.VersionProblem() is { } problem) { LoggerInstance.Warning(problem); return; }
-        var order = new Order(Guid.NewGuid().ToString("N")[..8], TestAmount, TestPay, cop);
-        if (!_book.Offer(order)) { LoggerInstance.Msg("There's already an order going."); return; }
-        LoggerInstance.Msg($"Order {order.Id} offered.");
-        Share();
-        client.TextOffer(order.Amount, order.Pay, () => Safely("accept", () => Accept(order)), () => Safely("pass", () => Pass(order)));
-    }
-
-    private void Accept(Order order)
-    {
-        if (!_book.Accept(order.Id)) return;
-        LoggerInstance.Msg($"Order {order.Id} accepted.");
-        Share();
-        var me = GamePlayer.Local.transform;
-        var spot = me.position + me.forward * 3f;
-        var client = Client!;
-        client.Movement.Warp(spot);
-        client.Movement.FacePoint(me.position);
-        client.SendTextMessage("I'm right outside. Come find me.");
-        LoggerInstance.Msg($"Client moved to {client.Position}.");
-    }
-
-    private void Pass(Order order)
-    {
-        if (!_book.Pass(order.Id)) return;
-        LoggerInstance.Msg($"Order {order.Id} passed.");
-        Share();
-    }
-
-    private void Share()
-    {
-        var o = _book.Current;
-        if (o == null) return;
-        _order = new SharedOrder(o.Id, _book.Stage, o.Amount, o.Pay);
-        _link.Order = Wire.Write(_order);
-    }
-
-    private HandoverResult Answer(HandoverRequest request)
-    {
-        var before = _book.Stage;
-        var result = _book.HandOver(request);
-        if (_link.Result != Wire.Write(result) && request.Seller != GamePlayer.Local.PlayerCode && NewAnswer(result.RequestId))
-            _link.Result = Wire.Write(result);
-        if (before == _book.Stage) return result;
-        LoggerInstance.Msg($"Handover: {result}");
-        Share();
-        if (result.Outcome == Outcome.Busted)
-        {
-            var seller = GamePlayer.PlayerList.ToArray().FirstOrDefault(p => p.PlayerCode == result.Seller);
-            if (seller != null && Client is { } client) MelonCoroutines.Start(Sting.Spring(seller, client));
-            else LoggerInstance.Warning("Couldn't find the seller to send police after.");
-        }
-        return result;
-    }
-
-    private readonly System.Collections.Generic.HashSet<string> _sent = new();
-    private bool NewAnswer(string requestId) => _sent.Add(requestId);
 
     // Whoever hands it over
 
-    private void AskToHandOver() => Safely("hand over", () =>
+    private VipContact? _talkingTo;
+    private SharedOrder? _handing;
+
+    private void AskToHandOver(VipContact contact)
     {
         if (_waitingFor != null) return;
-        if (_order is not { Stage: Stage.Open } order) { Client?.Say("I'm not waiting on anything."); return; }
-        if (!Inventory.Has(order.Amount)) { Client?.Say($"I need exactly {order.Amount} units, packaged."); return; }
-        var request = new HandoverRequest(Guid.NewGuid().ToString("N")[..8], order.Id, GamePlayer.Local.PlayerCode, order.Amount);
+        if (_order is not { Stage: Stage.Open } order || order.Contact != contact.Voice.Id) { contact.Say("I'm not waiting on anything."); return; }
+        if (Inventory.Pick(order) is not { } products)
+        {
+            contact.Say(Inventory.HasAny(order) ? $"I need exactly {order.Amount} units, packaged." : "That's not what I asked for.");
+            return;
+        }
+        _talkingTo = contact;
+        _handing = order;
+        var request = new HandoverRequest(Guid.NewGuid().ToString("N")[..8], order.Id, GamePlayer.Local.PlayerCode, order.Amount, products);
         if (IsHost) { Finish(Answer(request)); return; }
+        if (!_link.InCrew) { contact.Say("Something's off. Try me again."); return; }
         _waitingFor = request.RequestId;
         _waitingUntil = Time.unscaledTime + 10f;
         _link.MyRequest = Wire.Write(request);
-        LoggerInstance.Msg($"Asked the host: {request}");
-    });
+    }
 
     private void Finish(HandoverResult result)
     {
-        _waitingFor = null;
+        StopWaiting();
         LoggerInstance.Msg($"Result for me: {result}");
-        if (result.Outcome == Outcome.Refused) { Client?.Say("Too late, I'm sorted."); return; }
-        if (!Inventory.Take(result.Units)) { LoggerInstance.Warning("The product was gone before the handover finished."); return; }
+        if (result.Outcome == Outcome.Refused) { _talkingTo?.Say("Not now."); return; }
+        if (!Inventory.Take(_handing!)) { LoggerInstance.Warning("The product was gone before the handover finished."); return; }
         if (result.Outcome == Outcome.Paid)
         {
             Inventory.Pay(result.Pay);
-            Client?.Say("Pleasure doing business.");
+            _talkingTo?.Say(_talkingTo.Voice.Paid);
             return;
         }
-        Client?.Say("Police! Don't move!");
+        _talkingTo?.Say("Police! Don't move!");
         Sting.MakeWanted(GamePlayer.Local);
     }
 
-    private string? _lastError;
+    // A request left lying around could be answered later, when nobody's at the client any more.
+    private void StopWaiting()
+    {
+        if (_waitingFor != null) _link.MyRequest = "";
+        _waitingFor = null;
+    }
 
     private void Safely(string what, Action action)
     {

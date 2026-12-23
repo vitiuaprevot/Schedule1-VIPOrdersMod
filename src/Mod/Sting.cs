@@ -20,7 +20,7 @@ internal static class Sting
     }
 
     /// <summary>Runs on the host: a real officer takes the client's place and goes after the seller.</summary>
-    public static IEnumerator Spring(Player seller, VipClient client)
+    public static IEnumerator Spring(Player seller, VipContact client)
     {
         // Give the client's line a moment, and the seller's game time to say they're wanted.
         yield return new WaitForSeconds(1.2f);
@@ -38,7 +38,7 @@ internal static class Sting
             if (officer == null) { MelonLogger.Warning("Sting: no officer is free."); yield break; }
         }
 
-        client.Movement.Warp(VipClient.Home);
+        client.Movement.Warp(client.Home);
         officer.Activate();
         officer.Movement.Warp(spot);
         yield return new WaitForSeconds(0.2f);
