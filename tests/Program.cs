@@ -192,6 +192,10 @@ Check("a new spot moves the same client, even with someone near", meetup.Next("d
 Check("a new client replaces the old one, even with someone near", meetup.Next("june", "docks", true, 90) == new Move("dez", true));
 Check("doesn't vanish in front of anyone", meetup.Next(null, null, true, 0) == new Move(null, false));
 Check("goes home once nobody's near", meetup.Next(null, null, false, 0) == new Move("june", false));
+var lastMeet = new Meetup(); lastMeet.Next("dez", "docks", false, 90);
+Check("someone else at another spot isn't in the way", !lastMeet.InTheWay("dez", new Drop[] { new("june", "diner", Kind.Real) }));
+Check("nor is your own spot", !lastMeet.InTheWay("dez", new Drop[] { new("dez", "docks", Kind.Real) }));
+Check("the last client is in the way of a new one at the same spot", lastMeet.InTheWay("dez", new Drop[] { new("june", "docks", Kind.Real) }));
 Check("and only once", meetup.Next(null, null, false, 0) == new Move(null, false));
 
 // Either player can answer a text
@@ -505,6 +509,69 @@ var jobHalf = jobOpen with { PartnerContact = "", PartnerSpot = "", BonusUntil =
 Check("says once that the clock is running", clock.Next(jobOpen, 1000, () => false) == Nudge.None && clock.Next(jobHalf, 1001, () => false) == Nudge.Bonus && clock.Next(jobHalf, 1002, () => false) == Nudge.None);
 Check("but not once it's too late", new Nudges().Next(jobHalf, 1031, () => false) == Nudge.None);
 Check("job pop-ups fit", new[] { Popups.BonusClock, Popups.HalfCarried, Popups.Bonus(12500) }.All(p => p.Text.Length <= 22 && p.Title.Length <= 22));
+
+// asking for more
+(int More, int Same, int Gone) Haggle(Kind kind)
+{
+    int more = 0, same = 0, left = 0;
+    for (int i = 0; i < 2000; i++)
+    {
+        var b = new OrderBook(new Random(i)); b.Offer(Make() with { Kind = kind });
+        switch (b.Reply("o1", Word.More, soon))
+        {
+            case Answered.Raised when b.Stage == Stage.Offered && b.Current!.Pay == 600: more++; break;
+            case Answered.Firm when b.Stage == Stage.Offered && b.Current!.Pay == 500: same++; break;
+            case Answered.Walked when b.Stage == Stage.Done && b.NextOfferAt > 0 && b.Progress == Progress.Start: left++; break;
+        }
+    }
+    return (more, same, left);
+}
+var (rMore, rSame, rGone) = Haggle(Kind.Real);
+var (cMore, cSame, cGone) = Haggle(Kind.Sting);
+Check("asking for more gets 20% more, the same or a goodbye", rMore + rSame + rGone == 2000 && rMore > 700 && rSame > 500 && rGone is > 250 and < 550);
+Check("cops give in easily, but not always", cMore + cSame + cGone == 2000 && cMore > rMore * 1.4 && cSame > 200 && cGone > 20);
+var twice = new OrderBook(new Random(3)); twice.Offer(Make(cop: true)); twice.Reply("o1", Word.More, soon);
+Check("only once", twice.Reply("o1", Word.More, soon) == Answered.Ignored);
+Check("you can still ask the question and say yes", twice.Reply("o1", Word.Ask, soon) == Answered.Asked && twice.Reply("o1", Word.Accept, soon) == Answered.Accepted);
+Check("not after you've taken it", twice.Reply("o1", Word.More, soon) == Answered.Ignored);
+Check("not after it expired", Offered().Reply(offerId, Word.More, tooLate) is Answered.TooLate or Answered.Ignored);
+Check("everyone has an answer to that", everyone.All(v => new[] { Answered.Raised, Answered.Firm, Answered.Walked }.All(a => Voices.Haggled(big with { Contact = v.Id }, a) is { Length: > 3 } t && t.Contains("2,340") == (a == Answered.Raised))));
+Check("Marlow haggles in lowercase", Voices.Haggled(big with { Contact = "vip_marlow" }, Answered.Raised) is var mh && mh == mh.ToLowerInvariant());
+
+// trust
+var trust = new Trust();
+Check("nobody trusts you at first", trust.Pay("vip_dez", 500) == 500 && !trust.IsFriend("vip_dez"));
+Check("two good deals and they pay 10% more", !trust.Served("vip_dez") && trust.Served("vip_dez") && trust.Pay("vip_dez", 500) == 550);
+Check("five and it's 20%", !trust.Served("vip_dez") && !trust.Served("vip_dez") && trust.Served("vip_dez") && trust.Pay("vip_dez", 500) == 600 && !trust.Served("vip_dez"));
+Check("it's only for that one", trust.Pay("vip_june", 500) == 500);
+trust.LetDown("vip_dez");
+Check("letting them down costs trust", trust.Pay("vip_dez", 500) == 550);
+for (int i = 0; i < 9; i++) { trust.Served(Voices.Stranger.Id); trust.LetDown("vip_june"); }
+Check("a stranger is never the same one twice, so there's nothing to build", trust.Pay(Voices.Stranger.Id, 500) == 500 && trust.Pay("vip_june", 500) == 500);
+Check("trust is saved", new Trust(System.Text.Json.JsonSerializer.Deserialize<SaveData>(System.Text.Json.JsonSerializer.Serialize(SaveData.From(new OrderBook(new Random(1)), new(), trust)))!.Trust) is var keptTrust && keptTrust.Pay("vip_dez", 500) == 550);
+Check("an older save has none", new Trust(System.Text.Json.JsonSerializer.Deserialize<SaveData>("{}")!.Trust).Pay("vip_dez", 500) == 500 && new Trust(null).Pay("vip_dez", 500) == 500);
+Check("everyone says so when they trust you", everyone.All(v => Voices.Trusts(v.Id).Length > 10));
+
+// a warning from a friend
+int right = 0, wrong = 0; var friends = new Trust(); for (int i = 0; i < 3; i++) { friends.Served("vip_priya"); friends.Served("vip_dez"); }
+for (int i = 0; i < 1000; i++)
+{
+    var r = new Random(i);
+    if (friends.Warner(r, Make() with { Contact = "vip_dez", Kind = i % 2 == 0 ? Kind.Sting : Kind.Setup }) is { } w) { right++; if (w != "vip_priya") wrong += 1000; }
+    if (friends.Warner(r, Make() with { Contact = "vip_june" }) != null) wrong++;
+}
+Check("a friend often warns you about a bad client, and is rarely wrong", right is > 500 and < 700 && wrong is > 30 and < 130);
+Check("nobody warns you if nobody trusts you", Enumerable.Range(0, 200).All(i => new Trust().Warner(new Random(i), Make(cop: true)) == null));
+Check("the warning doesn't say what kind of trouble", everyone.All(v => Enumerable.Range(0, 20).All(i => Voices.Warning(v.Id, new Random(i)) is { Length: > 10 } t && !t.Contains("cop", StringComparison.OrdinalIgnoreCase) && !t.Contains("rob", StringComparison.OrdinalIgnoreCase))));
+
+// rush orders
+var plain = new Recipe(["calm"], [], 10, 1000, 3, "good", []);
+var fast = OrderMaker.Rush(plain);
+Check("a rush order pays half as much again", fast is { Pay: 1500, Days: 1, Amount: 10 });
+var rushed = new OrderBook(new Random(1)); rushed.Offer(Make(at: 600) with { Days = 1 }); rushed.Accept("o1", 700);
+Check("and ends at midnight tomorrow", rushed.Current!.Deadline == 2 * Day);
+Check("the text says so", everyone.All(v => EveryOffer(big with { Contact = v.Id, Days = 1 }).All(t => Has(t, "1 day", "midnight tomorrow") && !t.Contains("1 days"))) && EveryOffer(big).All(t => !t.Contains("tomorrow")));
+Check("about 1 in 6 from level 2", Enumerable.Range(0, 6000).Count(i => Clients.IsRush(rngFor(i), 2)) is > 800 and < 1200 && Enumerable.Range(0, 100).All(i => !Clients.IsRush(rngFor(i), 1)));
 
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;

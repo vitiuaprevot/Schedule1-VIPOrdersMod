@@ -19,7 +19,7 @@ public abstract class VipContact : NPC
 
     private static readonly Dictionary<string, Word> Buttons = new()
     {
-        ["VIP_ACCEPT"] = Word.Accept, ["VIP_PASS"] = Word.Pass, ["VIP_ASK"] = Word.Ask, ["VIP_CALL_OFF"] = Word.CallOff
+        ["VIP_ACCEPT"] = Word.Accept, ["VIP_PASS"] = Word.Pass, ["VIP_ASK"] = Word.Ask, ["VIP_CALL_OFF"] = Word.CallOff, ["VIP_MORE"] = Word.More
     };
 
     internal static event Action<VipContact>? HandoverChosen;
@@ -107,20 +107,26 @@ public abstract class VipContact : NPC
 
     /// <param name="question">The one question, or null once it's been asked.</param>
     /// <param name="still">Checked just before sending, because the other player may have answered in between.</param>
-    internal void TextOffer(string text, string? question, Func<bool> still) => Text(text, still, ForOffer(question));
+    /// <param name="more">Whether the crew can still ask for more money.</param>
+    internal void TextOffer(string text, string? question, bool more, Func<bool> still) => Text(text, still, ForOffer(question, more));
 
     internal void TextOpen(string text, Func<bool> still) => Text(text, still, Button(Word.CallOff, "Call it off"));
 
     /// <summary>The game saves the buttons but doesn't bring them back. This does, without sending the text again.</summary>
     /// <returns>False if the text isn't there either.</returns>
-    internal bool ShowOfferButtons(string? question) => Show(ForOffer(question));
+    internal bool ShowOfferButtons(string? question, bool more) => Show(ForOffer(question, more));
 
     /// <inheritdoc cref="ShowOfferButtons"/>
     internal bool ShowOpenButtons() => Show(Button(Word.CallOff, "Call it off"));
 
-    private Response[] ForOffer(string? question) => question == null
-        ? new[] { Button(Word.Accept, "I'm in"), Button(Word.Pass, "Pass") }
-        : new[] { Button(Word.Accept, "I'm in"), Button(Word.Ask, question), Button(Word.Pass, "Pass") };
+    private Response[] ForOffer(string? question, bool more)
+    {
+        var replies = new List<Response> { Button(Word.Accept, "I'm in") };
+        if (question != null) replies.Add(Button(Word.Ask, question));
+        if (more) replies.Add(Button(Word.More, "Can you pay more?"));
+        replies.Add(Button(Word.Pass, "Pass"));
+        return replies.ToArray();
+    }
 
     private bool Show(params Response[] replies)
     {

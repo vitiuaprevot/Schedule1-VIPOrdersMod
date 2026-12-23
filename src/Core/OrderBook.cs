@@ -14,11 +14,11 @@ public sealed record Drop(string Contact, string Spot, Kind Kind);
 /// <summary>
 /// Times are total in-game minutes. Deadline is 0 until accepted. AnyTime is for test orders. Odd: the text sounds off. MovesTo: the client will change the place to this.
 /// With a Partner it's a two-person job, and Amount and Pay are for each client. Once one of them is done, it goes on as an ordinary order for the other.
-/// BonusUntil: hand over by then for the bonus. HalfPaid: the client who's gone paid up.
+/// BonusUntil: hand over by then for the bonus. HalfPaid: the client who's gone paid up. Haggled: the crew already asked for more.
 /// </summary>
 public sealed record Order(string Id, string Contact, string[] Wanted, string[] Banned, int Amount, int Pay, int Days,
     string Spot, Kind Kind, int OfferedAt, int Deadline, bool AnyTime, bool Odd = false, string? MovesTo = null, bool Asked = false,
-    Drop? Partner = null, int BonusUntil = 0, bool HalfPaid = false)
+    Drop? Partner = null, int BonusUntil = 0, bool HalfPaid = false, bool Haggled = false)
 {
     /// <summary>Whether this client is part of the order.</summary>
     public bool Has(string contact) => contact == Contact || contact == Partner?.Contact;
@@ -39,10 +39,10 @@ public sealed record HandoverRequest(string RequestId, string OrderId, string Se
 public sealed record HandoverResult(string RequestId, string Seller, Outcome Outcome, int Units, int Pay);
 
 /// <summary>What a player can answer by text.</summary>
-public enum Word { Pass, Accept, Ask, CallOff }
+public enum Word { Pass, Accept, Ask, CallOff, More }
 
 /// <summary>What a tapped reply did.</summary>
-public enum Answered { Ignored, Accepted, Passed, TooLate, Asked, CalledOff }
+public enum Answered { Ignored, Accepted, Passed, TooLate, Asked, CalledOff, Raised, Firm, Walked }
 
 /// <summary>The host's record of the current order and the crew's level. Only the host changes it.</summary>
 public sealed class OrderBook
@@ -237,11 +237,19 @@ public sealed class OrderBook
                 Current = Current with { Asked = true };
                 return Answered.Asked;
             }
+            if (word == Word.More && Stage == Stage.Offered && now < Current.OfferedAt + OfferLasts)
+            {
+                if (Current.Haggled) return Answered.Ignored;
+                var answer = Clients.Haggle(_rng, Current.Trap()?.Kind ?? Kind.Real);
+                Current = Current with { Haggled = true, Pay = answer == Answered.Raised ? (int)Math.Round(Current.Pay * 0.12) * 10 : Current.Pay };
+                if (answer == Answered.Walked) End(now);
+                return answer;
+            }
             if (word == Word.Accept && Accept(orderId, now)) return Answered.Accepted;
             if (word == Word.Pass && Pass(orderId, now)) return Answered.Passed;
             if (Current.Deadline > 0) return Answered.Ignored; // already taken
         }
-        if (word is Word.Pass or Word.CallOff || (orderId != "" && _toldTooLate == orderId)) return Answered.Ignored;
+        if (word is Word.Pass or Word.CallOff or Word.More || (orderId != "" && _toldTooLate == orderId)) return Answered.Ignored;
         _toldTooLate = orderId;
         return Answered.TooLate;
     }

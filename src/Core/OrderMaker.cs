@@ -68,6 +68,9 @@ public static class OrderMaker
         return whole with { Amount = amount, Pay = Math.Max(10, (int)Math.Round(whole.Pay * (double)amount / whole.Amount / 10) * 10) };
     }
 
+    /// <summary>The same order by midnight tomorrow, for half as much again.</summary>
+    public static Recipe Rush(Recipe plain) => plain with { Days = 1, Pay = (int)Math.Round(plain.Pay * 0.15) * 10 };
+
     private static int Pay(IKitchen kitchen, string product, IReadOnlyList<string> effects, Level level) =>
         Math.Max(10, (int)Math.Round(kitchen.Value(product, effects) * level.Amount * level.Pay / 10) * 10);
 

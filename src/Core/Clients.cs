@@ -34,6 +34,16 @@ public static class Clients
     public static (Kind Lead, Kind Partner) Split(Random rng, Kind kind, bool leadKnown, bool partnerKnown) =>
         leadKnown && (!partnerKnown || rng.Next(2) == 0) ? (kind, Kind.Real) : (Kind.Real, partnerKnown ? kind : Kind.Real);
 
+    /// <summary>What asking for more money does. Someone who never plans to pay gives in easily, and hardly ever walks away.</summary>
+    public static Answered Haggle(Random rng, Kind kind)
+    {
+        double roll = rng.NextDouble(), raise = kind == Kind.Real ? 0.45 : 0.75, walk = kind == Kind.Real ? 0.2 : 0.05;
+        return roll < raise ? Answered.Raised : roll < raise + walk ? Answered.Walked : Answered.Firm;
+    }
+
+    /// <summary>Whether an order is in a hurry.</summary>
+    public static bool IsRush(Random rng, int level) => level >= 2 && rng.Next(6) == 0;
+
     /// <summary>Whether the meetup will move. The same for everyone, so it proves nothing.</summary>
     public static bool Moves(Random rng) => rng.Next(4) == 0;
 }

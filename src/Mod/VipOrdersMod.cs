@@ -21,11 +21,11 @@ namespace VipOrders;
 
 /// <summary>
 /// The host's game makes the orders and decides every handover. The other player's game shows the order and asks.
-/// Test keys for the host, if they're on in the settings: F6 takes you to the client or, in a fight, to the robber, Shift+F6 knocks the robber out, F7 an easy order (Calming), Shift+F7 a real one, F8 a cop, Shift+F8 a cop who changes the place, F10 a robber, Shift+F10 someone following you, F5 a two-person job, Shift+F5 one where a client is bad, F9 writes down where you're standing, Shift+F9 takes you to someone who's hiding.
+/// Test keys for the host, if they're on in the settings: F6 takes you to the client or, in a fight, to the robber, Shift+F6 knocks the robber out, F7 an easy order (Calming), Shift+F7 a real one, Ctrl+F7 one in a hurry and a warning from someone, F8 a cop, Shift+F8 a cop who changes the place, F10 a robber, Shift+F10 someone following you, F5 a two-person job, Shift+F5 one where a client is bad, F9 writes down where you're standing, Shift+F9 takes you to someone who's hiding.
 /// </summary>
 public sealed class VipOrdersMod : MelonMod
 {
-    public const string Version = "0.9.4";
+    public const string Version = "0.9.5";
     private const float LeaveDistance = 30f, MoveDistance = 45f;
 
     private readonly System.Random _rng = new();
@@ -33,6 +33,7 @@ public sealed class VipOrdersMod : MelonMod
     private readonly CrewLink _link = new(Version);
     private readonly HashSet<string> _answered = new();
     private Dictionary<string, string[]> _lastOrders = new();
+    private Trust _trust = new();
     private SharedOrder? _order;
     private string? _waitingFor, _lastError, _lastProblem;
     private float _waitingUntil, _nextTick;
@@ -58,6 +59,7 @@ public sealed class VipOrdersMod : MelonMod
         _ready = false;
         _book.Clear();
         _lastOrders = new();
+        _trust = new();
         _order = null;
         StopWaiting();
         ClearReply();
@@ -91,7 +93,7 @@ public sealed class VipOrdersMod : MelonMod
             if (keys.f6Key.wasPressedThisFrame && keys.shiftKey.isPressed) Safely("knock the robber out", () => LoggerInstance.Msg(Robber.KnockOut() ? "Knocked the robber out." : "There's no robber."));
             else if (keys.f6Key.wasPressedThisFrame) Safely("go to the client", GoToClient);
             if (keys.f5Key.wasPressedThisFrame) Safely("start a job", () => StartOrder(keys.shiftKey.isPressed ? Test.BadJob : Test.Job));
-            if (keys.f7Key.wasPressedThisFrame) Safely("start an order", () => StartOrder(keys.shiftKey.isPressed ? Test.Real : Test.Easy));
+            if (keys.f7Key.wasPressedThisFrame) Safely("start an order", () => StartOrder(keys.ctrlKey.isPressed ? Test.Rush : keys.shiftKey.isPressed ? Test.Real : Test.Easy));
             if (keys.f8Key.wasPressedThisFrame) Safely("start a cop order", () => StartOrder(keys.shiftKey.isPressed ? Test.MovingSting : Test.Sting));
             if (keys.f10Key.wasPressedThisFrame && keys.shiftKey.isPressed) Safely("start a tail", () => { Hideouts.Tell = true; VipTail.Follow(GamePlayer.Local, Voices.Stranger.Id); });
             else if (keys.f10Key.wasPressedThisFrame) Safely("start a robbery", () => StartOrder(Test.Setup));
@@ -208,6 +210,7 @@ public sealed class VipOrdersMod : MelonMod
         if (VipSave.Data is not { } saved) return;
         saved.ApplyTo(_book);
         _lastOrders = saved.LastOrders ?? new();
+        _trust = new(saved.Trust);
         LoggerInstance.Msg($"Loaded: level {_book.Progress.Level}, order {_book.Stage}, next order at minute {_book.NextOfferAt} (now {GameFacts.Now}).");
     }
 
@@ -228,6 +231,7 @@ public sealed class VipOrdersMod : MelonMod
         {
             LoggerInstance.Msg($"Order {_book.Current!.Id}: {change}. Level {_book.Progress.Level}.");
             var contact = VipContact.Find(_book.Current.Contact);
+            if (change == Change.Missed) LetDown(_book.Current);
             contact?.TextEnd(change == Change.Missed ? Voices.Missed(_book.Current) : "Never mind, I found someone else.");
         }
         if (_book.Stage is Stage.None or Stage.Done && _book.NextOfferAt > 0 && now >= _book.NextOfferAt && now >= _tryAgainAt && !TimeManager.SleepInProgress)
@@ -236,6 +240,13 @@ public sealed class VipOrdersMod : MelonMod
         MoveClient(now);
         AfterDeals();
         Publish();
+    }
+
+    /// <summary>Nobody turned up. Only counts for clients who were real, and still waiting.</summary>
+    private void LetDown(Order order)
+    {
+        if (order.AnyTime || order.Trap() != null) return;
+        foreach (var drop in order.Drops()) _trust.LetDown(drop.Contact);
     }
 
     private void GoToClient()
@@ -252,7 +263,7 @@ public sealed class VipOrdersMod : MelonMod
     private static void FaceTo(Transform them, float metres = 2f) =>
         PlayerMovement.Instance.Teleport(them.position + them.forward * metres, Quaternion.LookRotation(-them.forward), true);
 
-    private enum Test { No, Easy, Real, Sting, MovingSting, Setup, Job, BadJob }
+    private enum Test { No, Easy, Real, Sting, MovingSting, Setup, Job, BadJob, Rush }
 
     private void StartOrder(Test test)
     {
@@ -290,6 +301,8 @@ public sealed class VipOrdersMod : MelonMod
             : test == Test.Setup ? Kind.Setup : trap ? Kind.Sting : testing ? Kind.Real : Clients.Roll(_rng, _book.History, known || partnerKnown);
         var (lead, second) = partner == null ? (kind, Kind.Real) : Clients.Split(_rng, kind, known, partnerKnown);
         if (partner != null) recipe = OrderMaker.Halve(recipe);
+        else if (test == Test.Rush || !testing && Clients.IsRush(_rng, _book.Progress.Level)) recipe = OrderMaker.Rush(recipe);
+        if (partner == null) recipe = recipe with { Pay = _trust.Pay(id, recipe.Pay) };
         bool moves = partner == null && (test == Test.MovingSting || test is Test.No or Test.Real && Clients.Moves(_rng));
         var order = new Order(Guid.NewGuid().ToString("N")[..8], id, recipe.Wanted, recipe.Banned, recipe.Amount, recipe.Pay,
             recipe.Days, spot, lead, now, 0, testing, Clients.SoundsOff(_rng, kind, regular), moves ? GameFacts.PickNext(_rng, spot) : null,
@@ -298,7 +311,9 @@ public sealed class VipOrdersMod : MelonMod
         LoggerInstance.Msg($"Order {order.Id} from {contact.Voice.Name}: {order.Amount} x [{string.Join(", ", order.Wanted)}], not [{string.Join(", ", order.Banned)}], ${order.Pay}. "
             + $"One way: {recipe.Product} + {string.Join(" + ", recipe.Ingredients)}.");
         if (partner != null) LoggerInstance.Msg($"It's a job, each: the other client is {partner.Voice.Name}.");
-        contact.TextOffer(Voices.Offer(order, kitchen.EffectName, _rng), Questions.Ask(_lastOrders.ContainsKey(id)), StillAt(order.Id, Stage.Offered));
+        contact.TextOffer(Voices.Offer(order, kitchen.EffectName, _rng), Questions.Ask(_lastOrders.ContainsKey(id)), true, StillAt(order.Id, Stage.Offered));
+        var friend = test == Test.Rush ? Voices.Regulars.First(v => v.Id != id).Id : testing ? null : _trust.Warner(_rng, order);
+        if (friend != null) VipContact.Find(friend)?.TextOnly(Voices.Warning(friend, _rng));
         Publish();
     }
 
@@ -324,7 +339,13 @@ public sealed class VipOrdersMod : MelonMod
                 return;
             case Answered.Asked:
                 var last = _lastOrders.TryGetValue(order!.Contact, out var bought) ? bought : null;
-                contact?.TextOffer(Questions.Answer(Voices.Get(order.Contact), order.Trap()?.Kind ?? Kind.Real, last, GameFacts.Customers(), GameFacts.Effects(), GameFacts.NameOf, _rng), null, StillAt(order.Id, Stage.Offered));
+                contact?.TextOffer(Questions.Answer(Voices.Get(order.Contact), order.Trap()?.Kind ?? Kind.Real, last, GameFacts.Customers(), GameFacts.Effects(), GameFacts.NameOf, _rng), null, !order.Haggled, StillAt(order.Id, Stage.Offered));
+                break;
+            case Answered.Raised or Answered.Firm:
+                contact?.TextOffer(Voices.Haggled(order!, answer), order!.Asked ? null : Questions.Ask(_lastOrders.ContainsKey(order.Contact)), false, StillAt(order.Id, Stage.Offered));
+                break;
+            case Answered.Walked:
+                contact?.TextEnd(Voices.Haggled(order!, answer));
                 break;
             case Answered.Accepted:
                 contact?.TextOpen(Details(order!), StillAt(order!.Id, Stage.Open));
@@ -334,6 +355,7 @@ public sealed class VipOrdersMod : MelonMod
                 contact?.TextEnd(null);
                 break;
             case Answered.CalledOff:
+                LetDown(order!);
                 contact?.TextEnd(Voices.CalledOff(order!));
                 break;
         }
@@ -418,7 +440,7 @@ public sealed class VipOrdersMod : MelonMod
             var drop = due.FirstOrDefault(d => d.Contact == id);
             var spot = drop == null ? null : GameFacts.Spot(drop.Spot);
             var stand = spot?.CustomerStandPoint;
-            var move = meetup.Next(stand == null ? null : id, drop?.Spot, AnyoneWithin(LeaveDistance, client.Position), stand == null ? 0 : Vector3.Distance(client.Position, stand.position));
+            var move = meetup.Next(stand == null ? null : id, drop?.Spot, !meetup.InTheWay(id, due) && AnyoneWithin(LeaveDistance, client.Position), stand == null ? 0 : Vector3.Distance(client.Position, stand.position));
             if (move.SendHome != null) client.Movement.Warp(client.Home);
             if (stand == null) continue;
             if (move.Bring) Bring(client, spot!, stand);
@@ -440,7 +462,7 @@ public sealed class VipOrdersMod : MelonMod
     /// <summary>Keeps the save and the other player up to date.</summary>
     private void Publish()
     {
-        VipSave.Data = SaveData.From(_book, _lastOrders);
+        VipSave.Data = SaveData.From(_book, _lastOrders, _trust);
         _order = _book.Current is { } o ? SharedOrder.From(o, _book.Stage, _book.Progress.Level) : null;
         var text = _order == null ? "" : Wire.Write(_order);
         if (_link.InCrew && _link.Order != text) _link.Order = text;
@@ -460,7 +482,11 @@ public sealed class VipOrdersMod : MelonMod
         var order = _book.Current!;
         var served = VipContact.Find(request.Contact);
         ClientGone(before!, served, null);
-        if (result.Outcome == Outcome.Paid && !order.AnyTime && request.Contact != Voices.Stranger.Id) _lastOrders[request.Contact] = order.Wanted;
+        if (result.Outcome == Outcome.Paid && !order.AnyTime && request.Contact != Voices.Stranger.Id)
+        {
+            _lastOrders[request.Contact] = order.Wanted;
+            if (_trust.Served(request.Contact)) served?.TextOnly(Voices.Trusts(request.Contact));
+        }
         var seller = GamePlayer.PlayerList.ToArray().FirstOrDefault(p => p != null && p.PlayerCode == result.Seller);
         if (result.Outcome == Outcome.Paid && seller != null && !order.AnyTime && Clients.GetsTail(_rng))
         {
@@ -497,7 +523,7 @@ public sealed class VipOrdersMod : MelonMod
         if (_book.Stage == Stage.Offered)
         {
             var question = order.Asked ? null : Questions.Ask(_lastOrders.ContainsKey(order.Contact));
-            if (!contact.ShowOfferButtons(question)) contact.TextOffer(Voices.Offer(order, GameFacts.NameOf, _rng), question, StillAt(order.Id, Stage.Offered));
+            if (!contact.ShowOfferButtons(question, !order.Haggled)) contact.TextOffer(Voices.Offer(order, GameFacts.NameOf, _rng), question, !order.Haggled, StillAt(order.Id, Stage.Offered));
         }
         else if (_book.Stage == Stage.Open && !contact.ShowOpenButtons())
             contact.TextOpen(Details(order), StillAt(order.Id, Stage.Open));

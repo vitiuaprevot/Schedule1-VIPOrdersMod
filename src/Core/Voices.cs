@@ -106,11 +106,51 @@ public static class Voices
             .Replace("{wants}", And(order.Wanted.Select(effectName), "and"))
             .Replace("{but}", but)
             .Replace("{pay}", Money(job ? order.Pay * 2 : order.Pay))
-            .Replace("{days}", $"{order.Days} days");
+            .Replace("{days}", order.Days == 1 ? "1 day" : $"{order.Days} days");
         if (job && !".!?".Contains(text[^1])) text += ".";
+        if (order.Days == 1) text += (".!?".Contains(text[^1]) ? "" : ".") + " It's a rush: midnight tomorrow at the latest, so the price is up by half.";
         if (job) text += $" It's two drops, {order.Amount} each: me and {Friend(order.Partner!.Contact)}. Do both within {OrderBook.BonusLasts} minutes of each other and there's ${Money(order.Pay)} extra.";
         return order.Odd ? text : Styled(voice, text);
     }
+
+    // Yes, no, and goodbye. {pay} is the new price.
+    private static readonly Dictionary<string, (string Yes, string No, string Bye)> Haggles = new()
+    {
+        ["vip_orders_client"] = ("Fine. ${pay}. That's my last offer.", "No. The price is the price.", "Forget it. I know other people."),
+        [Marlow] = ("ok ok ${pay}. ur killing me", "cant do more man, thats all i got", "nah too much. ill ask someone else"),
+        ["vip_dez"] = ("Yo, you're cold! ${pay}. Deal?", "Yo, no way. Same price.", "Yo, I'm out. Peace!"),
+        ["vip_priya"] = ("All right, I can stretch to ${pay}. Is that okay?", "I'm sorry, I really can't go any higher.", "That's too much for me, I'm afraid. Never mind, thank you."),
+        ["vip_otis"] = ("${pay}, and my wallet just wrote its will.", "Any more and I'd have to sell the good teeth.", "At those prices I'll take up knitting. Bye!"),
+        ["vip_june"] = ("${pay}. Don't push it.", "No. Take it or leave it.", "Greedy. We're done.")
+    };
+
+    /// <summary>What they say when the crew asks for more.</summary>
+    public static string Haggled(Order order, Answered answer)
+    {
+        var (yes, no, bye) = Haggles[Get(order.Contact).Id];
+        int pay = order.Partner == null ? order.Pay : order.Pay * 2;
+        return Styled(Get(order.Contact), (answer switch { Answered.Raised => yes, Answered.Walked => bye, _ => no }).Replace("{pay}", pay.ToString("N0", CultureInfo.InvariantCulture)));
+    }
+
+    /// <summary>After enough good deals.</summary>
+    public static string Trusts(string id) => Styled(Get(id), id switch
+    {
+        "vip_dez" => "Yo, you always come through! I'm paying extra from now on.",
+        "vip_priya" => "You've been so reliable. I'd like to pay you a little more from now on.",
+        "vip_otis" => "You never let me down, unlike my knees. I'll pay a bit extra from now on.",
+        "vip_june" => "You're reliable. I pay more for that.",
+        _ => "You never let me down. I'll pay a bit extra from now on."
+    });
+
+    private static readonly string[] Warnings =
+    {
+        "Heads up, someone's been asking around about you. Be careful who you meet this week.",
+        "I've got a bad feeling about whoever's texting you. Look around before you hand anything over.",
+        "Word is someone's setting a trap. Might be nothing, but watch your back."
+    };
+
+    /// <summary>From a regular who trusts the crew, about somebody else's order.</summary>
+    public static string Warning(string id, Random rng) => Styled(Get(id), Warnings[rng.Next(Warnings.Length)]);
 
     private static string Friend(string id) => id == Stranger.Id ? "a friend of mine" : Get(id).Name;
 

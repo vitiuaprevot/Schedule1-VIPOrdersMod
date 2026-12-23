@@ -4,7 +4,7 @@ A mod for [Schedule I](https://store.steampowered.com/app/3164500/Schedule_I/) w
 
 This is an unofficial fan-made mod. It isn't made or supported by the game's developer.
 
-**Status: 0.9.4 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers, tails and two-person jobs are in. It's been tested in the game by one player. Co-op hasn't been tried yet, so back up your saves first.
+**Status: 0.9.5 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers, tails and two-person jobs are in. It's been tested in the game by one player. Co-op hasn't been tried yet, so back up your saves first.
 
 ## How it works
 
@@ -13,6 +13,10 @@ This is an unofficial fan-made mod. It isn't made or supported by the game's dev
 - **Meet them in person** at one of the game's deal spots, any day between 4pm and midnight, until the deadline. The spot is marked on both players' maps.
 - **Five levels:** finish two orders to go up one, for harder orders and better pay. Miss a deadline and you drop one. You both get a message when it changes. Passing is free.
 - **Is this client legit?** About 1 in 5 is an undercover cop, but never in your first two orders or twice in a row. Their texts sometimes sound wrong, and you can ask one question before accepting, but real clients can sound odd too.
+- **Ask for more money** once, before you say yes. They might pay 20% more, say no, or walk away. Cops and robbers give in more easily, because they never plan to pay.
+- **Rush orders:** from level 2, about 1 in 6 orders is due by midnight tomorrow and pays half as much again.
+- **Regulars learn to trust you.** After two good deals they pay 10% more, and after five 20% more. Missing a deadline or calling off a real order costs you two deals' worth of trust.
+- **Friends warn you:** a regular you've done three good deals with may text you when someone else's order is a trap. They miss some, and now and then they're wrong.
 - **Look around before you hand over.** Every cop has one or two officers waiting 15 to 35 metres away, standing still. Hand it over anyway and they run in after whoever did.
 - **Spotted someone?** Look at them and press **G**. You both get a pop-up with how far and which way they are from the client, and a marker on the map for two minutes. It works on anyone, so you still have to decide if they're trouble.
 - **Or a robber:** about 1 in 10 clients has someone out of uniform waiting nearby. Hand it over and they attack. Knock them out within 90 seconds and you get your product back, but they get away if you run too far, get arrested or go down. Knock them out first and the client leaves, at no cost.
@@ -37,7 +41,7 @@ The first order arrives the day after you load a save with the mod. To test it s
 
 - **F6** to jump to the client once you've said yes, or to the robber during a fight, and **Shift+F6** to knock the robber out
 - **F7** for an easy order: 5 units with Calming, which OG Kush already has. The client waits at the nearest deal spot, at any hour
-- **Shift+F7** for a real order, also nearby and at any hour
+- **Shift+F7** for a real order, also nearby and at any hour. **Ctrl+F7** for a rush order, with a warning from a regular
 - **F8** for an undercover cop, who asks for something you're carrying (5 units, packaged). **Shift+F8** for one who changes the meeting place
 - **F10** for a robber, who also asks for something you're carrying. **Shift+F10** to be followed
 - **F5** for a two-person job, which you can do alone by pressing **F6** to jump between the clients. **Shift+F5** for one where one of the clients is bad
@@ -53,6 +57,10 @@ Start the game once with the mod, close it, and open `UserData\MelonPreferences.
 - `CallOutKey` (normally `G`): the key for pointing someone out. `None` turns it off
 
 Saves are in `%USERPROFILE%\AppData\LocalLow\TVGS\Schedule I\Saves`.
+
+## What changed
+
+- **0.9.5:** asking for more money, rush orders, trust and warnings from regulars. Fixed: a client whose order you'd called off could stay in the way of the next one at the same place.
 
 ## What's planned
 

@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Linq;
+
 namespace VipOrders.Core;
 
 /// <summary>Who to send home, if anyone, and whether to put the due client at their spot.</summary>
@@ -20,6 +23,9 @@ public sealed class Meetup
         (_contact, _spot) = (contact, spot);
         return new Move(home, bring);
     }
+
+    /// <summary>Whether they still stand where someone else should be now. Then they go home even if a player sees it.</summary>
+    public bool InTheWay(string me, IReadOnlyList<Drop> due) => _spot != null && due.Any(d => d.Contact != me && d.Spot == _spot) && due.All(d => d.Contact != me);
 
     public void Clear() => (_contact, _spot) = (null, null);
 }
