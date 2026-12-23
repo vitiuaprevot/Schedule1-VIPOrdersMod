@@ -28,29 +28,33 @@ internal static class Inventory
 
     private static int Units(List<ItemSlot> slots) => slots.Sum(s => s.ItemInstance.Cast<ProductItemInstance>().Amount * s.Quantity);
 
-    private static readonly List<ItemInstance> Taken = new();
+    // What a robber has, and what's on its way back. Normal deals touch neither.
+    private static readonly List<ItemInstance> Stolen = new(), Owed = new();
 
-    /// <summary>Gives back what was last taken. False while there's no room for all of it.</summary>
+    public static void Forget() { Stolen.Clear(); Owed.Clear(); }
+    public static void RobberBeaten() { Owed.AddRange(Stolen); Stolen.Clear(); }
+    public static void RobberGone() => Stolen.Clear();
+
+    /// <summary>Gives back what's owed. False while there's no room for all of it.</summary>
     public static bool GiveBack()
     {
-        while (Taken.Count > 0)
+        while (Owed.Count > 0)
         {
-            if (!PlayerInventory.Instance.CanItemFitInInventory(Taken[0], Taken[0].Quantity)) return false;
-            PlayerInventory.Instance.AddItemToInventory(Taken[0]);
-            Taken.RemoveAt(0);
+            if (!PlayerInventory.Instance.CanItemFitInInventory(Owed[0], Owed[0].Quantity)) return false;
+            PlayerInventory.Instance.AddItemToInventory(Owed[0]);
+            Owed.RemoveAt(0);
         }
         return true;
     }
 
-    public static bool Take(SharedOrder order)
+    public static bool Take(SharedOrder order, bool robbed)
     {
         var slots = Suitable(order);
         var picked = Choose(slots, order.Amount);
         if (picked == null) return false;
-        Taken.Clear();
         foreach (var p in picked)
         {
-            Taken.Add(slots[p.Slot].ItemInstance.GetCopy(p.Count));
+            if (robbed) Stolen.Add(slots[p.Slot].ItemInstance.GetCopy(p.Count));
             slots[p.Slot].ChangeQuantity(-p.Count, false);
         }
         return true;

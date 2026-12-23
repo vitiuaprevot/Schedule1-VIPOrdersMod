@@ -5,7 +5,7 @@ using System.Linq;
 namespace VipOrders.Core;
 
 public enum Stage { None, Offered, Open, Done }
-public enum Outcome { Refused, Paid, Busted, Robbed, Returned }
+public enum Outcome { Refused, Paid, Busted, Robbed, Returned, Kept }
 public enum Change { None, Expired, Missed }
 
 /// <summary>Times are total in-game minutes. Deadline is 0 until accepted. AnyTime is for test orders. Odd: the text sounds off. MovesTo: the client will change the place to this.</summary>
@@ -118,10 +118,15 @@ public sealed class OrderBook
     }
 
     /// <summary>The robber went down, so the seller gets the product back. Null if there's nothing to give back.</summary>
-    public HandoverResult? GiveBack(string requestId)
+    public HandoverResult? GiveBack(string requestId) => EndRobbery(requestId, Outcome.Returned);
+
+    /// <summary>The robber got away with it. Null if there was no robbery, or it's already over.</summary>
+    public HandoverResult? Keep(string requestId) => EndRobbery(requestId, Outcome.Kept);
+
+    private HandoverResult? EndRobbery(string requestId, Outcome ending)
     {
         if (!_answered.TryGetValue(requestId, out var result) || result.Outcome != Outcome.Robbed) return null;
-        return _answered[requestId] = result with { Outcome = Outcome.Returned };
+        return _answered[requestId] = result with { Outcome = ending };
     }
 
     /// <summary>The client leaves because their robber was knocked out before the handover. Costs nothing.</summary>

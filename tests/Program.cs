@@ -319,6 +319,10 @@ var robbed = Trap();
 Check("a robber's client pays nothing and the level stays", Give(robbed, Ask("r1")) is { Outcome: Outcome.Robbed, Pay: 0, Units: 5 } && robbed.Progress == new Progress(3, 1) && robbed.Stage == Stage.Done);
 Check("knocking the robber out gives it back once", robbed.GiveBack("r1") is { Outcome: Outcome.Returned, Seller: "A", Units: 5 } && robbed.GiveBack("r1") == null);
 var paid = Open(); Give(paid, Ask("r1"));
+var stolenFor = Trap();
+Give(stolenFor, Ask("r1"));
+Check("a robber who gets away keeps it", stolenFor.Keep("r1") is { Outcome: Outcome.Kept, Seller: "A" } && stolenFor.Keep("r1") == null && stolenFor.GiveBack("r1") == null);
+Check("that news survives the trip", Wire.ReadResult(Wire.Write(new HandoverResult("r1", "A", Outcome.Kept, 5, 0)))?.Outcome == Outcome.Kept);
 Check("nothing comes back from a normal deal", paid.GiveBack("r1") == null && paid.GiveBack("nope") == null);
 var scared = Trap();
 Check("knocking them out first ends the order for free", scared.GiveUp(FourPm) && scared.Stage == Stage.Done && scared.Progress == new Progress(3, 1) && !scared.GiveUp(FourPm));
@@ -345,8 +349,11 @@ Check("lost after 20 seconds far away", Follow(new Tail(), 19, 70) == TailEnd.No
 var close = new Tail();
 Check("coming back resets that", Follow(close, 15, 70) == TailEnd.None && Follow(close, 1, 30) == TailEnd.None && Follow(close, 15, 70) == TailEnd.None);
 Check("gives up after 5 minutes", Follow(new Tail(), 299, 20) == TailEnd.None && Follow(new Tail(), 301, 20) == TailEnd.GaveUp);
-Check("leading them home counts", Follow(new Tail(), 1, 20, true) == TailEnd.LedHome);
-Check("but not if they're too far back to see", Follow(new Tail(), 1, 70, true) == TailEnd.None);
+var led = new Tail();
+Check("leading them home counts", Follow(led, 11, 20) == TailEnd.None && Follow(led, 1, 20, true) == TailEnd.LedHome);
+var farBack = new Tail();
+Check("but not if they're too far back to see", Follow(farBack, 11, 20) == TailEnd.None && Follow(farBack, 1, 70, true) == TailEnd.None);
+Check("nor if you were home before they'd followed you anywhere", Follow(new Tail(), 60, 20, true) == TailEnd.None);
 Check("walks when far, waits when close", Tail.Step(30) == Pace.Closer && Tail.Step(20) == Pace.Stay && Tail.Step(10) == Pace.Back);
 Check("a text says how it ended", new[] { TailEnd.Lost, TailEnd.GaveUp, TailEnd.LedHome }.Select(e => Voices.AfterTail("vip_dez", e)).Distinct().Count() == 3);
 

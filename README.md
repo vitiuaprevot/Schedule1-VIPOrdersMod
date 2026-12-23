@@ -4,7 +4,7 @@ A mod for [Schedule I](https://store.steampowered.com/app/3164500/Schedule_I/) w
 
 This is an unofficial fan-made mod. It isn't made or supported by the game's developer.
 
-**Status: 0.4.1 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers and tails are in. The cops, robbers and tails haven't been tried in the game yet, and co-op hasn't been confirmed, so back up your saves first.
+**Status: 0.4.2 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers and tails are in. The cops, robbers and tails haven't been tried in the game yet, and co-op hasn't been confirmed, so back up your saves first.
 
 ## How it works
 

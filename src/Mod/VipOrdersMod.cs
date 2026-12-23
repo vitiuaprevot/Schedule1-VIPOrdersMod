@@ -23,7 +23,7 @@ namespace VipOrders;
 /// </summary>
 public sealed class VipOrdersMod : MelonMod
 {
-    public const string Version = "0.4.1";
+    public const string Version = "0.4.2";
     private const float LeaveDistance = 30f, MoveDistance = 45f;
 
     private readonly System.Random _rng = new();
@@ -65,6 +65,7 @@ public sealed class VipOrdersMod : MelonMod
         _hidFor = null;
         Lookouts.Forget();
         Robber.Forget();
+        Inventory.Forget();
         VipTail.Forget();
         _robbedOf = _robbery = null;
         _gettingBack = _toldNoRoom = false;
@@ -171,6 +172,7 @@ public sealed class VipOrdersMod : MelonMod
             return;
         }
         if (_book.Stage is Stage.Offered or Stage.Open) { LoggerInstance.Msg("There's already an order going."); return; }
+        if (Robber.Fighting) { if (testing) LoggerInstance.Msg("Deal with the robber first."); return; }
         int now = GameFacts.Now;
         _tryAgainAt = now + OrderBook.Day;
 
@@ -316,7 +318,7 @@ public sealed class VipOrdersMod : MelonMod
     {
         if (!AtMeetup())
         {
-            LoggerInstance.Msg("Handover refused: the client isn't at the meetup.");
+            LoggerInstance.Msg("Handover refused: the client isn't ready at the meetup.");
             return new HandoverResult(request.RequestId, request.Seller, Outcome.Refused, 0, 0);
         }
         var result = _book.HandOver(request, GameFacts.Now, GameFacts.EffectsOf);
@@ -345,9 +347,9 @@ public sealed class VipOrdersMod : MelonMod
         return result;
     }
 
-    // Someone could walk up to the client at home. A trap there would have nobody hiding, so it doesn't count.
+    // Someone could walk up to the client at home, or before anyone's hidden. A trap with nobody to find doesn't count.
     private bool AtMeetup() => _book.Stage != Stage.Open || (_book.Current is { } order && GameFacts.Spot(order.Spot) is { } spot
-        && VipContact.Find(order.Contact) is { } client && Vector3.Distance(client.Position, spot.CustomerStandPoint.position) < 10f);
+        && (order.Kind == Kind.Real || _hidFor != null) && VipContact.Find(order.Contact) is { } client && Vector3.Distance(client.Position, spot.CustomerStandPoint.position) < 10f);
 
     private float _checkButtonsAt;
 
@@ -356,7 +358,7 @@ public sealed class VipOrdersMod : MelonMod
     {
         if (_checkButtonsAt == 0 || Time.unscaledTime < _checkButtonsAt || !S1API.Entities.NPC.CustomNpcsReady) return;
         _checkButtonsAt = 0;
-        if (_book.Current is not { } order || VipContact.Find(order.Contact) is not { HasButtons: false } contact) return;
+        if (_book.Current is not { } order || VipContact.Find(order.Contact) is not { HasButtons: false, SentButtons: false } contact) return;
         if (_book.Stage == Stage.Offered)
             contact.TextOffer(Voices.Offer(order, GameFacts.NameOf, _rng), order.Asked ? null : Questions.Ask(_lastOrders.ContainsKey(order.Contact)), StillAt(order.Id, Stage.Offered));
         else if (_book.Stage == Stage.Open)
@@ -372,11 +374,9 @@ public sealed class VipOrdersMod : MelonMod
         if (fight is Robber.Fight.Beaten or Robber.Fight.GotAway)
         {
             LoggerInstance.Msg($"The robber: {fight}.");
-            if (fight == Robber.Fight.Beaten && _robbery != null && _book.GiveBack(_robbery) is { } back)
-            {
-                if (_robbedOf == back.RequestId) GetBack();
-                else _link.Result = Wire.Write(back);
-            }
+            var ending = _robbery == null ? null : fight == Robber.Fight.Beaten ? _book.GiveBack(_robbery) : _book.Keep(_robbery);
+            if (ending != null && _robbedOf == ending.RequestId) RobberyOver(ending);
+            else if (ending != null) _link.Result = Wire.Write(ending);
             _robbery = null;
         }
         var (end, client) = VipTail.Tick(0.5f, _rng);
@@ -391,7 +391,7 @@ public sealed class VipOrdersMod : MelonMod
     {
         _order = Wire.ReadOrder(_link.Order);
         if (_replyUntil > 0 && Time.unscaledTime > _replyUntil) ClearReply();
-        if (_robbedOf != null && Wire.ReadResult(_link.Result) is { Outcome: Outcome.Returned } back && back.RequestId == _robbedOf) GetBack();
+        if (_robbedOf != null && Wire.ReadResult(_link.Result) is { Outcome: Outcome.Returned or Outcome.Kept } ending && ending.RequestId == _robbedOf) RobberyOver(ending);
         if (_waitingFor == null) return;
         if (Wire.ReadResult(_link.Result) is { } result && result.RequestId == _waitingFor) Finish(result);
         else if (Time.unscaledTime > _waitingUntil)
@@ -461,7 +461,7 @@ public sealed class VipOrdersMod : MelonMod
         if (result.Outcome == Outcome.Refused) { _talkingTo?.Say("Not now."); return; }
         // The robber went down before this game even heard about the robbery, so there's nothing to take.
         if (result.Outcome == Outcome.Returned) { _talkingTo?.Say("Forget it, I'm out of here."); return; }
-        if (!Inventory.Take(_handing!))
+        if (!Inventory.Take(_handing!, result.Outcome is Outcome.Robbed or Outcome.Kept))
         {
             LoggerInstance.Warning("The product was gone before the handover finished.");
             _talkingTo?.Say("Where did it go? Deal's off.");
@@ -473,10 +473,11 @@ public sealed class VipOrdersMod : MelonMod
             _talkingTo?.Say(_talkingTo.Voice.Paid);
             return;
         }
-        if (result.Outcome == Outcome.Robbed)
+        if (result.Outcome is Outcome.Robbed or Outcome.Kept)
         {
             _robbedOf = result.RequestId;
             _talkingTo?.Say("Cheers for the freebie. Get them!");
+            if (result.Outcome == Outcome.Kept) RobberyOver(result);
             return;
         }
         _talkingTo?.Say("Police! Don't move!");
@@ -486,6 +487,21 @@ public sealed class VipOrdersMod : MelonMod
     private string? _robbedOf;
     private bool _toldNoRoom;
 
+    // On the game of whoever was robbed.
+    private void RobberyOver(HandoverResult ending)
+    {
+        _robbedOf = null;
+        if (ending.Outcome == Outcome.Kept)
+        {
+            Inventory.RobberGone();
+            Notify("The robber got away with your product");
+            return;
+        }
+        Inventory.RobberBeaten();
+        _toldNoRoom = false;
+        GetBack();
+    }
+
     // The robber's down, so their product goes back to whoever they took it from. Waits for room if there isn't any.
     private void GetBack()
     {
@@ -493,7 +509,6 @@ public sealed class VipOrdersMod : MelonMod
         if (all || !_toldNoRoom) Notify(all ? "You got your product back" : "Make room to get your product back");
         _toldNoRoom = !all;
         _gettingBack = !all;
-        if (all) _robbedOf = null;
     }
 
     private bool _gettingBack;

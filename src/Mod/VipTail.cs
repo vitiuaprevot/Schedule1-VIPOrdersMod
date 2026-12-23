@@ -54,6 +54,7 @@ public sealed class VipTail : NPC
     /// <summary>They show up a little after the deal, once the seller has started to leave.</summary>
     public static void Follow(GamePlayer seller, string client)
     {
+        if (_startAt > 0) return; // one at a time
         _seller = seller;
         _client = client;
         _tail = null;
@@ -73,7 +74,8 @@ public sealed class VipTail : NPC
     {
         if (_seller == null)
         {
-            if (_startAt > 0) Forget();
+            // They left the game. The one following stops, and goes once nobody's near.
+            if (_startAt > 0) { if (_away && Me is { } left) left.gameObject.GetComponent<Il2CppScheduleOne.NPCs.NPC>()?.Movement.Stop(); Stop(); }
             GoHome();
             return default;
         }
@@ -83,6 +85,7 @@ public sealed class VipTail : NPC
         var target = _seller.transform.position;
         if (_tail == null)
         {
+            if (IsHome(target)) { Stop(); return default; } // already indoors, so there's nobody to follow
             var place = Hideouts.Find(native, target, 1, rng).FirstOrDefault();
             // Nowhere to come from without being seen, so nobody follows this time.
             if (place.FromClient == 0) { Stop(); return default; }

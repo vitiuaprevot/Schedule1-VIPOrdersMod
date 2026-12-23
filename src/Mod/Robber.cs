@@ -5,6 +5,7 @@ using Il2CppScheduleOne.Combat;
 using Il2CppScheduleOne.PlayerScripts;
 using MelonLoader;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace VipOrders;
 
@@ -15,7 +16,7 @@ internal static class Robber
 
     private const float GetsAwayAfter = 90f, GetsAwayAt = 60f;
 
-    private static readonly List<CartelGoon> Leaving = new();
+    private static readonly List<(CartelGoon Goon, Vector3? To)> Leaving = new();
     private static CartelGoon? _goon;
     private static Vector3 _spot;
     private static Player? _seller;
@@ -66,7 +67,7 @@ internal static class Robber
         if (_seller == null || _seller.IsArrested || _seller.IsUnconscious || !_seller.Health.IsAlive || Time.time > _until
             || Vector3.Distance(_goon.transform.position, _seller.transform.position) > GetsAwayAt)
         {
-            Leave();
+            Leave(_seller == null ? null : _seller.transform.position);
             return Fight.GotAway;
         }
         if (Time.time > _chaseAgainAt && !_goon.Behaviour.CombatBehaviour.Active) Chase();
@@ -76,16 +77,29 @@ internal static class Robber
     public static bool Fighting => _until > 0;
 
     /// <summary>They go once nobody's close enough to see it.</summary>
-    public static void Leave()
+    /// <param name="from">Walk away from here, for one who got away.</param>
+    public static void Leave(Vector3? from = null)
     {
         if (_goon != null)
         {
             if (_goon.Behaviour.CombatBehaviour.Active) _goon.Behaviour.CombatBehaviour.Disable_Networked(null);
-            Leaving.Add(_goon);
+            Leaving.Add((_goon, from is { } point ? WayOut(_goon, point) : null));
         }
         _goon = null;
         _seller = null;
         _until = 0;
+    }
+
+    private static Vector3? WayOut(CartelGoon goon, Vector3 from)
+    {
+        var here = goon.transform.position;
+        var away = here - from;
+        away.y = 0;
+        away = away.magnitude < 0.5f ? goon.transform.forward : away.normalized;
+        foreach (int turn in new[] { 0, 40, -40, 80, -80, 130, -130 })
+            if (NavMesh.SamplePosition(here + Quaternion.Euler(0, turn, 0) * away * 70f, out var hit, 12f, NavMesh.AllAreas)
+                && goon.Movement.CanGetTo(hit.position, 2f)) return hit.position;
+        return null;
     }
 
     public static void Forget()
@@ -107,8 +121,12 @@ internal static class Robber
     {
         for (int i = Leaving.Count - 1; i >= 0; i--)
         {
-            var goon = Leaving[i];
-            if (goon != null && goon.IsGoonSpawned && VipOrdersMod.AnyoneWithin(40f, goon.transform.position)) continue;
+            var (goon, to) = Leaving[i];
+            if (goon != null && goon.IsGoonSpawned && VipOrdersMod.AnyoneWithin(40f, goon.transform.position))
+            {
+                if (to is { } point && goon.IsConscious && Vector3.Distance(goon.transform.position, point) > 3f) goon.Movement.SetDestination(point);
+                continue;
+            }
             if (goon != null && goon.IsGoonSpawned) goon.Despawn();
             Leaving.RemoveAt(i);
         }

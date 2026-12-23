@@ -133,7 +133,14 @@ public abstract class VipContact : NPC
         Label = Buttons.First(b => b.Value == word).Key, Text = text, OnTriggered = () => Replied?.Invoke(this, word)
     };
 
-    private void Text(string text, Func<bool> still, params Response[] replies) => MelonLoader.MelonCoroutines.Start(TextSoon(text, still, replies));
+    /// <summary>Whether buttons were sent, or are about to be, since the game loaded.</summary>
+    internal bool SentButtons { get; private set; }
+
+    private void Text(string text, Func<bool> still, params Response[] replies)
+    {
+        SentButtons |= replies.Length > 0;
+        MelonLoader.MelonCoroutines.Start(TextSoon(text, still, replies));
+    }
 
     // The game clears the buttons after a tap, which would take new ones with it if they were sent straight away.
     private System.Collections.IEnumerator TextSoon(string text, Func<bool> still, Response[] replies)
