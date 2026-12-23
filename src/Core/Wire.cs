@@ -10,7 +10,7 @@ public sealed record SharedOrder(string Id, Stage Stage, string Contact, string[
 }
 
 /// <summary>The other player's answer to an offer.</summary>
-public sealed record OfferReply(string OrderId, bool Yes);
+public sealed record OfferReply(string OrderId, Word Word);
 
 /// <summary>Turns messages between players into text and back. Anything unreadable becomes null.</summary>
 public static class Wire
@@ -20,10 +20,10 @@ public static class Wire
     public static string Write(HandoverRequest r) => Join(Text(r.RequestId), Text(r.OrderId), Text(r.Seller), r.Units, List(r.Products));
     public static string Write(HandoverResult r) => Join(Text(r.RequestId), Text(r.Seller), (int)r.Outcome, r.Units, r.Pay);
 
-    public static string Write(OfferReply r) => Join(Text(r.OrderId), r.Yes ? 1 : 0);
+    public static string Write(OfferReply r) => Join(Text(r.OrderId), (int)r.Word);
 
     public static OfferReply? ReadReply(string? s) =>
-        Split(s, 2, out var p) && p[1] is "0" or "1" ? new OfferReply(Read(p[0]), p[1] == "1") : null;
+        Split(s, 2, out var p) && int.TryParse(p[1], out var word) && Enum.IsDefined(typeof(Word), word) ? new OfferReply(Read(p[0]), (Word)word) : null;
 
     public static SharedOrder? ReadOrder(string? s) =>
         Split(s, 9, out var p) && int.TryParse(p[1], out var stage) && Enum.IsDefined(typeof(Stage), stage)

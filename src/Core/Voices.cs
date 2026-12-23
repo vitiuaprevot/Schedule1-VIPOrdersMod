@@ -6,42 +6,73 @@ using System.Linq;
 namespace VipOrders.Core;
 
 /// <summary>
-/// One client's way of texting. Offers fill in {amount}, {wants}, {but}, {pay} and {days}; details fill in {place}.
+/// One client's way of texting. Offers fill in {amount}, {wants}, {but}, {pay} and {days}; details fill in {place}; Recall fills in {last}.
 /// {but} is <paramref name="But"/> with {banned} filled in, or nothing when no effect is banned.
+/// OddOffers don't sound like them: often a cop, sometimes just a strange day.
 /// </summary>
-public sealed record Voice(string Id, string Name, string Offer, string But, string Details, string Paid, string Missed);
+public sealed record Voice(string Id, string Name, string[] Offers, string[] OddOffers, string But, string Details, string Paid, string Missed,
+    string Recall, string Dodge);
 
 public static class Voices
 {
     private const string Marlow = "vip_marlow";
 
     public static readonly Voice Stranger = new("vip_orders_client", "Unknown Number",
-        "Need {amount} units that are {wants}{but}. ${pay} cash, in person. You've got {days}. You in?", ", no {banned}",
+        new[]
+        {
+            "Need {amount} units that are {wants}{but}. ${pay} cash, in person. You've got {days}. You in?",
+            "yo heard you got the good stuff. {amount} of em, gotta be {wants}{but}. ${pay} when we link. {days} max",
+            "You the plug? Want {amount}, {wants}{but}. I got ${pay} for it. {days}."
+        },
+        new[]
+        {
+            "Good evening. I wish to purchase {amount} units of narcotics which are {wants}{but}. I will pay ${pay}. Please deliver within {days}.",
+            "Hello fellow dealer. I require {amount} doses of dope, {wants}{but}. The fee is ${pay}. You have {days}. That is lit.",
+            "What is up, my home boy. One order of {amount} marijuanas, {wants}{but}. ${pay} in legal tender, {days}."
+        },
+        ", no {banned}",
         "Find me here: {place}. Any day between 4pm and midnight.",
-        "Pleasure doing business.", "You never showed. I'll go elsewhere.");
+        "Pleasure doing business.", "You never showed. I'll go elsewhere.", "{last} sent me.", "A friend. Does it matter?");
 
     public static readonly IReadOnlyList<Voice> Regulars = new[]
     {
         new Voice(Marlow, "Marlow",
-            "hey its marlow. can u do {amount} units, {wants}{but}. ill pay ${pay}. need it in {days}", ", no {banned} tho",
+            new[] { "hey its marlow. can u do {amount} units, {wants}{but}. ill pay ${pay}. need it in {days}",
+                "marlow again. {amount} units pls, {wants}{but}. ${pay}. {days} ok?" },
+            new[] { "Hello, this is Marlow. I need {amount} units, {wants}{but}. I will pay ${pay} within {days}." },
+            ", no {banned} tho",
             "ill be here: {place}. 4pm til midnight, any day",
-            "ur the best", "waited for ages man. not cool"),
+            "ur the best", "waited for ages man. not cool", "it was {last} right? was good", "lol dont remember. i was out of it"),
         new Voice("vip_dez", "Dez",
-            "Yo! Dez here. {amount} units. {wants}{but}. ${pay}. {days}. Let's go!", ". No {banned}",
+            new[] { "Yo! Dez here. {amount} units. {wants}{but}. ${pay}. {days}. Let's go!",
+                "Yo yo, it's Dez! {amount} units, {wants}{but}. ${pay} in my hand. {days}!" },
+            new[] { "Hello. Dez speaking. I would like {amount} units, {wants}{but}. Payment is ${pay}. Timeframe: {days}." },
+            ". No {banned}",
             "Yo, pull up: {place}. 4pm to midnight.",
-            "Yo, that's the stuff!", "Yo, where were you? Forget it."),
+            "Yo, that's the stuff!", "Yo, where were you? Forget it.", "Yo, {last}! How could I forget?", "Yo, why the quiz? You in or not?"),
         new Voice("vip_priya", "Priya",
-            "Hi, it's Priya. Could you please make me {amount} units that are {wants}{but}? I can pay ${pay}, and I need them within {days}. Thank you!", ", with no {banned}, please",
+            new[] { "Hi, it's Priya. Could you please make me {amount} units that are {wants}{but}? I can pay ${pay}, and I need them within {days}. Thank you!",
+                "Hi, Priya here. I'd love {amount} units that are {wants}{but}, please. I have ${pay} for you. Would {days} be enough? Thank you!" },
+            new[] { "its priya. {amount} units, {wants}{but}. ${pay}. {days}. hurry up" },
+            ", with no {banned}, please",
             "Wonderful, thank you. I'll be waiting here: {place}. I'm there from 4pm to midnight.",
-            "Thank you so much, this is perfect.", "I waited, but you never came. I'm rather disappointed."),
+            "Thank you so much, this is perfect.", "I waited, but you never came. I'm rather disappointed.",
+            "It was {last}, and it was lovely, thank you.", "I'm sorry, I really don't recall."),
         new Voice("vip_otis", "Otis",
-            "Otis here! After {amount} units, {wants}{but}. ${pay} for you, {days} to do it. My doctor said get more greens, so I'm paying in them.", ", and no {banned}",
+            new[] { "Otis here! After {amount} units, {wants}{but}. ${pay} for you, {days} to do it. My doctor said get more greens, so I'm paying in them.",
+                "It's Otis! {amount} units, {wants}{but}. ${pay}, {days}. Don't rush, I'm at the age where waiting counts as a hobby." },
+            new[] { "This is Otis. I want {amount} units, {wants}{but}. The price is ${pay}. The deadline is {days}." },
+            ", and no {banned}",
             "I'll be here: {place}. 4pm to midnight. I'll be the one laughing at my own jokes.",
-            "Beautiful. I'd tip you, but you'd fall over.", "You stood me up! My ex sends her regards."),
+            "Beautiful. I'd tip you, but you'd fall over.", "You stood me up! My ex sends her regards.",
+            "{last}! I laughed at a lamp post for an hour.", "At my age? I can't remember breakfast."),
         new Voice("vip_june", "June",
-            "{amount} units. {wants}{but}. ${pay}. {days}. Yes or pass.", ". No {banned}",
+            new[] { "{amount} units. {wants}{but}. ${pay}. {days}. Yes or pass.",
+                "June. {amount} units, {wants}{but}. ${pay}. {days}." },
+            new[] { "Heyyy it's June!! Could I get {amount} units, {wants}{but}? I'll give you ${pay}! You have {days}, take your time!" },
+            ". No {banned}",
             "{place}. 4pm to midnight. Don't be late.",
-            "Good. We're done here.", "You missed it. That's noted.")
+            "Good. We're done here.", "You missed it. That's noted.", "{last}.", "Irrelevant.")
     };
 
     public static Voice Get(string id) => Regulars.FirstOrDefault(v => v.Id == id) ?? Stranger;
@@ -54,16 +85,18 @@ public static class Voices
         return free[rng.Next(free.Count)];
     }
 
-    public static string Offer(Order order, Func<string, string> effectName)
+    public static string Offer(Order order, Func<string, string> effectName, Random rng)
     {
         var voice = Get(order.Contact);
         string but = order.Banned.Length == 0 ? "" : voice.But.Replace("{banned}", And(order.Banned.Select(effectName), "or"));
-        return Styled(voice, voice.Offer
+        var offers = order.Odd ? voice.OddOffers : voice.Offers;
+        var text = offers[rng.Next(offers.Length)]
             .Replace("{amount}", order.Amount.ToString(CultureInfo.InvariantCulture))
             .Replace("{wants}", And(order.Wanted.Select(effectName), "and"))
             .Replace("{but}", but)
             .Replace("{pay}", order.Pay.ToString("N0", CultureInfo.InvariantCulture))
-            .Replace("{days}", $"{order.Days} days"));
+            .Replace("{days}", $"{order.Days} days");
+        return order.Odd ? text : Styled(voice, text);
     }
 
     public static string Details(Order order, string place)
@@ -72,9 +105,9 @@ public static class Voices
         return Styled(voice, voice.Details.Replace("{place}", place));
     }
 
-    private static string Styled(Voice voice, string text) => voice.Id == Marlow ? text.ToLowerInvariant() : text;
+    internal static string Styled(Voice voice, string text) => voice.Id == Marlow ? text.ToLowerInvariant() : text;
 
-    private static string And(IEnumerable<string> names, string word)
+    internal static string And(IEnumerable<string> names, string word)
     {
         var list = names.ToList();
         return list.Count < 2 ? string.Concat(list) : $"{string.Join(", ", list.Take(list.Count - 1))} {word} {list[^1]}";
@@ -84,4 +117,11 @@ public static class Voices
     public static string Marker(SharedOrder order, Func<string, string> effectName) =>
         $"{Get(order.Contact).Name}: {order.Amount} x {string.Join(" + ", order.Wanted.Select(effectName))}"
         + string.Concat(order.Banned.Select(b => $", no {effectName(b)}"));
+
+    public static string NewPlace(string id, string place) => Styled(Get(id), $"Change of plan. Meet me here instead: {place}.");
+
+    /// <summary>After the crew calls it off. This is how they find out whether they were right.</summary>
+    public static string CalledOff(Order order) => order.Kind == Kind.Sting
+        ? "All units, stand down. They're not coming. ...Wrong chat."
+        : Styled(Get(order.Contact), "Seriously? I was legit. That's the last time I wait around for you.");
 }

@@ -6,7 +6,7 @@ void Check(string name, bool ok) { Console.WriteLine($"{(ok ? "pass" : "FAIL")} 
 const int Day = 1440, FourPm = 16 * 60;
 var foods = new Dictionary<string, string[]> { ["good"] = ["calm", "glow"], ["plain"] = ["glow"], ["bad"] = ["calm", "spicy"] };
 string[]? EffectsOf(string id) => foods.GetValueOrDefault(id);
-Order Make(string id = "o1", bool cop = false, bool anyTime = false, int at = 600) => new(id, "vip_dez", ["calm"], ["spicy"], 5, 500, 3, "spot", cop, at, 0, anyTime);
+Order Make(string id = "o1", bool cop = false, bool anyTime = false, int at = 600) => new(id, "vip_dez", ["calm"], ["spicy"], 5, 500, 3, "spot", cop ? Kind.Sting : Kind.Real, at, 0, anyTime);
 OrderBook Open(bool cop = false, bool anyTime = false) { var b = new OrderBook(new Random(1)); b.Offer(Make(cop: cop, anyTime: anyTime)); b.Accept("o1", 600); return b; }
 HandoverRequest Ask(string id, string who = "A", int units = 5, string order = "o1", params string[] products) => new(id, order, who, units, products.Length == 0 ? ["good"] : products);
 HandoverResult Give(OrderBook b, HandoverRequest r, int now = FourPm) => b.HandOver(r, now, EffectsOf);
@@ -166,12 +166,13 @@ Check("nothing with effects, no order", OrderMaker.Make(new FakeKitchen(new() { 
 string Named(string id) => id switch { "calm" => "Calming", "glow" => "Glowing", _ => "Spicy" };
 var big = Make() with { Wanted = ["calm", "glow"], Banned = ["spicy"], Amount = 15, Pay = 2340, Days = 2 };
 bool Has(string text, params string[] parts) => parts.All(p => text.Contains(p, StringComparison.OrdinalIgnoreCase)) && !text.Contains('{');
+IEnumerable<string> EveryOffer(Order o) => Enumerable.Range(0, 60).Select(i => Voices.Offer(o with { Odd = i % 2 == 0 }, Named, rng));
 var everyone = Voices.Regulars.Append(Voices.Stranger).ToList();
-Check("five regulars and a stranger, all different", Voices.Regulars.Count == 5 && everyone.Select(v => v.Id).Distinct().Count() == 6 && everyone.Select(v => v.Offer).Distinct().Count() == 6);
-Check("every offer says what, how much and the pay", everyone.All(v => Has(Voices.Offer(big with { Contact = v.Id }, Named), "15", "2,340", "Calming", "Glowing", "Spicy", "2 days")));
-Check("nothing banned means it isn't mentioned", everyone.All(v => !Voices.Offer(big with { Contact = v.Id, Banned = [] }, Named).Contains("no ", StringComparison.OrdinalIgnoreCase)));
+Check("five regulars and a stranger, all different", Voices.Regulars.Count == 5 && everyone.Select(v => v.Id).Distinct().Count() == 6 && everyone.SelectMany(v => v.Offers.Concat(v.OddOffers)).Distinct().Count() == everyone.Sum(v => v.Offers.Length + v.OddOffers.Length));
+Check("every offer says what, how much and the pay", everyone.All(v => EveryOffer(big with { Contact = v.Id }).All(t => Has(t, "15", "2,340", "Calming", "Glowing", "Spicy", "2 days"))));
+Check("nothing banned means it isn't mentioned", everyone.All(v => EveryOffer(big with { Contact = v.Id, Banned = [] }).All(t => !t.Contains("no ", StringComparison.OrdinalIgnoreCase) && !t.Contains("Spicy"))));
 Check("details say where and when", everyone.All(v => Has(Voices.Details(big with { Contact = v.Id }, "behind the diner"), "behind the diner", "4pm", "midnight")));
-Check("Marlow never uses capitals", new[] { Voices.Offer(big with { Contact = "vip_marlow" }, Named), Voices.Details(big with { Contact = "vip_marlow" }, "Behind the Diner"), Voices.Get("vip_marlow").Missed }.All(t => t == t.ToLowerInvariant()));
+Check("Marlow never uses capitals", new[] { Voices.Offer(big with { Contact = "vip_marlow" }, Named, rng), Voices.Details(big with { Contact = "vip_marlow" }, "Behind the Diner"), Voices.Get("vip_marlow").Missed }.All(t => t == t.ToLowerInvariant()));
 Check("an unknown contact is treated as a stranger", Voices.Get("who?") == Voices.Stranger);
 int regulars = 0; bool repeated = false; string? lastOne = null;
 for (int i = 0; i < 10000; i++)
@@ -200,20 +201,20 @@ string offerId = Make().Id;
 int soon = Make().OfferedAt + 10, tooLate = Make().OfferedAt + OrderBook.OfferLasts + 10;
 
 var both = Offered();
-Check("a yes takes the order", both.Reply(offerId, true, soon) == Answered.Accepted && both.Stage == Stage.Open);
-Check("a second yes changes nothing", both.Reply(offerId, true, soon) == Answered.Ignored && both.Stage == Stage.Open);
-Check("a pass after a yes changes nothing", both.Reply(offerId, false, soon) == Answered.Ignored && both.Stage == Stage.Open);
+Check("a yes takes the order", both.Reply(offerId, Word.Accept, soon) == Answered.Accepted && both.Stage == Stage.Open);
+Check("a second yes changes nothing", both.Reply(offerId, Word.Accept, soon) == Answered.Ignored && both.Stage == Stage.Open);
+Check("a pass after a yes changes nothing", both.Reply(offerId, Word.Pass, soon) == Answered.Ignored && both.Stage == Stage.Open);
 var no = Offered();
-Check("a no passes on it", no.Reply(offerId, false, soon) == Answered.Passed && no.Stage == Stage.Done);
-Check("a second no changes nothing", no.Reply(offerId, false, soon) == Answered.Ignored);
-Check("a yes after a pass is too late, told once", no.Reply(offerId, true, soon) == Answered.TooLate && no.Reply(offerId, true, soon) == Answered.Ignored);
+Check("a no passes on it", no.Reply(offerId, Word.Pass, soon) == Answered.Passed && no.Stage == Stage.Done);
+Check("a second no changes nothing", no.Reply(offerId, Word.Pass, soon) == Answered.Ignored);
+Check("a yes after a pass is too late, told once", no.Reply(offerId, Word.Accept, soon) == Answered.TooLate && no.Reply(offerId, Word.Accept, soon) == Answered.Ignored);
 var gone = Offered();
 gone.PassTime(tooLate);
-Check("a yes after it expired is too late", gone.Reply(offerId, true, tooLate) == Answered.TooLate);
-Check("an answer to an older order can't take this one", Offered() is var newer && newer.Reply("older", true, soon) == Answered.TooLate && newer.Stage == Stage.Offered);
-var yes = new OfferReply("o|1", true);
-Check("every leftover text gets told", Offered() is var other && other.Reply("", true, soon) == Answered.TooLate && other.Reply("", true, soon) == Answered.TooLate);
-Check("replies survive the trip", Wire.ReadReply(Wire.Write(yes)) == yes && Wire.ReadReply("") == null && Wire.ReadReply("a|maybe") == null);
+Check("a yes after it expired is too late", gone.Reply(offerId, Word.Accept, tooLate) == Answered.TooLate);
+Check("an answer to an older order can't take this one", Offered() is var newer && newer.Reply("older", Word.Accept, soon) == Answered.TooLate && newer.Stage == Stage.Offered);
+var yes = new OfferReply("o|1", Word.CallOff);
+Check("every leftover text gets told", Offered() is var other && other.Reply("", Word.Accept, soon) == Answered.TooLate && other.Reply("", Word.Accept, soon) == Answered.TooLate);
+Check("replies survive the trip", Wire.ReadReply(Wire.Write(yes)) == yes && Wire.ReadReply("") == null && Wire.ReadReply("a|maybe") == null && Wire.ReadReply("a|9") == null);
 
 // What the client says when they won't take it
 
@@ -234,6 +235,78 @@ Check("but only if they have the product", OrderMaker.Easy(shelf, "sleepy") == n
 
 Check("the marker says who and what", Voices.Marker(fussy with { Contact = "vip_priya" }, Shown) == "Priya: 5 x Energizing, no Toxic");
 Check("a stranger's marker too", Voices.Marker(fussy with { Contact = Voices.Stranger.Id, Banned = [] }, Shown) == "Unknown Number: 5 x Energizing");
+
+// Who the client really is
+
+int stings = 0, inARow = 0, early = 0; var past = new History(0, false); bool lastBad = false;
+for (int i = 0; i < 20000; i++)
+{
+    var kind = Clients.Roll(rng, past, true);
+    bool bad = kind != Kind.Real;
+    if (bad) stings++;
+    if (bad && lastBad) inARow++;
+    lastBad = bad;
+    past = new History(past.Orders + 1, bad);
+    if (Clients.Roll(rng, new History(i % 2, false), true) != Kind.Real) early++;
+}
+Check($"about 1 in 5 are stings ({stings / 200}%)", stings is > 3600 and < 4400);
+Check("never two in a row, and never in the first two orders", inARow == 0 && early == 0);
+Check("a regular who hasn't bought anything yet is always real", Enumerable.Range(0, 5000).All(_ => Clients.Roll(rng, new History(9, false), false) == Kind.Real));
+int Share(Func<bool> f) { int n = 0; for (int i = 0; i < 10000; i++) if (f()) n++; return n / 100; }
+Check("half of stings sound off, and 1 in 6 real clients", Share(() => Clients.SoundsOff(rng, Kind.Sting, false)) is > 46 and < 54 && Share(() => Clients.SoundsOff(rng, Kind.Real, true)) is > 13 and < 20);
+Check("a cop on a regular's phone usually sounds off", Share(() => Clients.SoundsOff(rng, Kind.Sting, true)) is > 64 and < 76);
+Check("1 in 4 meetups move", Share(() => Clients.Moves(rng)) is > 22 and < 28);
+
+var counted = new OrderBook(new Random(1));
+counted.Offer(Make(cop: true)); counted.Pass("o1", 700);
+Check("the book remembers the last client was bad", counted.History == new History(1, true));
+counted.Offer(Make("o2", anyTime: true));
+Check("test orders don't count", counted.History == new History(1, true));
+
+// Asking a question
+
+string[] effects = ["calm", "glow", "spicy"];
+string Asked(Kind k, string who, string[]? last) => Questions.Answer(Voices.Get(who), k, last, ["Beth Penn", "Jessi Waters"], effects, Named, rng);
+bool Names(string t) => t.Contains("Beth", StringComparison.OrdinalIgnoreCase) || t.Contains("Jessi", StringComparison.OrdinalIgnoreCase);
+Check("real strangers usually name someone you know", Share(() => Names(Asked(Kind.Real, Voices.Stranger.Id, null))) is > 81 and < 89);
+Check("cops usually can't", Share(() => Names(Asked(Kind.Sting, Voices.Stranger.Id, null))) is > 31 and < 39);
+Check("real regulars usually remember", Share(() => Asked(Kind.Real, "vip_dez", ["glow"]).Contains("Glowing")) is > 81 and < 89);
+Check("a cop with their phone usually doesn't", Share(() => Asked(Kind.Sting, "vip_dez", ["glow"]).Contains("Glowing")) is > 31 and < 39);
+Check("answers are always finished text", everyone.All(v => Enumerable.Range(0, 200).All(i => Asked(i % 2 == 0 ? Kind.Real : Kind.Sting, v.Id, i % 3 == 0 ? null : ["glow", "calm"]) is { Length: > 3 } t && !t.Contains('{'))));
+Check("nobody known yet still gets an answer", Questions.Answer(Voices.Stranger, Kind.Real, null, [], [], Named, rng) is { Length: > 3 });
+Check("the question fits the client", Questions.Ask(false) == "Who sent you?" && Questions.Ask(true) == "What did you get last time?");
+
+var asking = Offered();
+Check("one question, and the offer stays open", asking.Reply(offerId, Word.Ask, soon) == Answered.Asked && asking.Reply(offerId, Word.Ask, soon) == Answered.Ignored && asking.Reply(offerId, Word.Accept, soon) == Answered.Accepted);
+
+// Walking away
+
+Check("calling off a real client counts as a missed deadline", Level3(false) is var r3 && r3.Reply("o1", Word.CallOff, FourPm) == Answered.CalledOff && r3.Progress == new Progress(2, 0) && r3.Stage == Stage.Done);
+Check("calling off a cop is free", Level3(true) is var c3 && c3.Reply("o1", Word.CallOff, FourPm) == Answered.CalledOff && c3.Progress == new Progress(3, 1) && c3.Stage == Stage.Done);
+Check("calling it off twice does nothing more", Level3(false) is var t3 && t3.Reply("o1", Word.CallOff, FourPm) == Answered.CalledOff && t3.Reply("o1", Word.CallOff, FourPm) == Answered.Ignored && t3.Progress == new Progress(2, 0));
+Check("can't call off what you haven't taken", Offered().Reply(offerId, Word.CallOff, soon) == Answered.Ignored);
+Check("not turning up for a cop is free too", Level3(true) is var m3 && m3.PassTime(9 * Day) == Change.Missed && m3.Progress == new Progress(3, 1));
+OrderBook Level3(bool cop) { var b = new OrderBook(new Random(1)); b.Restore(null, Stage.None, new Progress(3, 1), 0); b.Offer(Make(cop: cop)); b.Accept("o1", 600); return b; }
+
+// Moved meetups and turning real
+
+var moving = new OrderBook(new Random(1));
+moving.Offer(Make() with { MovesTo = "docks" }); moving.Accept("o1", 600);
+Check("a meetup moves once", moving.MoveSpot() && moving.Current is { Spot: "docks", MovesTo: null } && !moving.MoveSpot());
+var turned = Level3(true);
+turned.TurnReal();
+Check("with nobody to hide, the client is real", turned.Current!.Kind == Kind.Real && !turned.History.LastBad && Give(turned, Ask("r1")).Outcome == Outcome.Paid);
+var kept3 = new OrderBook(new Random(1));
+Reload(SaveData.From(counted, new()))!.ApplyTo(kept3);
+Check("saves remember that too", kept3.History == counted.History);
+
+// Hiding places
+
+Place P(float x, float z, Cover cover = Cover.Corner, float player = 100) => new(x, 0, z, (float)Math.Sqrt(x * x + z * z), player, cover);
+Check("too close, too far or too near a player is no good", HidingPlaces.Choose([P(5, 0), P(50, 0), P(20, 0, player: 10)], 2).Count == 0);
+Check("corners come first", HidingPlaces.Choose([P(20, 0, Cover.Open), P(0, 20, Cover.Behind), P(-20, 0)], 1) is [{ X: -20 }]);
+Check("two hiders aren't side by side", HidingPlaces.Choose([P(20, 0), P(21, 0), P(0, 20)], 2) is [{ X: 20 }, { Z: 20 }]);
+Check("one is enough if that's all there is", HidingPlaces.Choose([P(20, 0), P(21, 0)], 2).Count == 1);
 
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;

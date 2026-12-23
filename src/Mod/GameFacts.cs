@@ -100,6 +100,34 @@ internal sealed class GameFacts : IKitchen
             : spots[rng.Next(spots.Count)]).StaticGUID;
     }
 
+    /// <summary>Another deal location, one of the five nearest to this one.</summary>
+    public static string? PickNext(System.Random rng, string from)
+    {
+        if (Spot(from) is not { } start) return null;
+        var near = Spots(true).Where(s => s.StaticGUID != from)
+            .OrderBy(s => Vector3.Distance(s.CustomerStandPoint.position, start.CustomerStandPoint.position)).Take(5).ToList();
+        return near.Count == 0 ? null : near[rng.Next(near.Count)].StaticGUID;
+    }
+
+    /// <summary>Names of the customers the crew has.</summary>
+    public static List<string> Customers()
+    {
+        var names = new List<string>();
+        foreach (var customer in Customer.UnlockedCustomers)
+            if (customer != null && customer.NPC != null) names.Add(customer.NPC.FullName);
+        return names;
+    }
+
+    /// <summary>Every effect an ingredient can give.</summary>
+    public static List<string> Effects()
+    {
+        var ids = new HashSet<string>();
+        foreach (var item in ProductManager.Instance.ValidMixIngredients)
+            if (item != null && item.Properties != null)
+                foreach (var effect in item.Properties) ids.Add(effect.ID);
+        return ids.ToList();
+    }
+
     public static DeliveryLocation? Spot(string id) => Spots(false).FirstOrDefault(s => s.StaticGUID == id);
 
     private static IEnumerable<DeliveryLocation> Spots(bool unlockedOnly)

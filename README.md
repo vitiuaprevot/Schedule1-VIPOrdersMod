@@ -4,7 +4,7 @@ A mod for [Schedule I](https://store.steampowered.com/app/3164500/Schedule_I/) w
 
 This is an unofficial fan-made mod. It isn't made or supported by the game's developer.
 
-**Status: 0.2.4 is a test version.** Orders, levels, regulars and saving are in. It hasn't been fully tested in the game yet, and co-op hasn't been confirmed, so back up your saves first.
+**Status: 0.3.0 is a test version.** Orders, levels, regulars, saving and undercover cops are in. The cops haven't been tried in the game yet, and co-op hasn't been confirmed, so back up your saves first.
 
 ## How it works
 
@@ -12,6 +12,10 @@ This is an unofficial fan-made mod. It isn't made or supported by the game's dev
 - **Every order can be made** from products and ingredients you've unlocked. Any product counts if it has the right effects, but it must be packaged and add up to the exact amount.
 - **Meet them in person** at one of the game's deal spots, any day between 4pm and midnight, until the deadline. The spot is marked on both players' maps.
 - **Five levels:** finish two orders to go up one, for harder orders and better pay. Miss a deadline and you drop one. Passing is free.
+- **Is this client legit?** About 1 in 5 is an undercover cop, but never in your first two orders or twice in a row. Their texts sometimes sound wrong, and you can ask one question before accepting, but real clients can sound odd too.
+- **Look around before you hand over.** Every cop has one or two officers waiting 15 to 35 metres away, standing still. Hand it over anyway and they run in after whoever did.
+- **Call it off** by text if you don't like it. That's free if it was a cop, but counts as a missed deadline if the client was real. They'll tell you which.
+- **Plans change:** about 1 in 4 meetups move to a new place when you first get close.
 - **In co-op,** either player can answer the texts, hand over the order and get paid. The first answer counts.
 
 Your orders are kept with the host's save. Removing the mod loses only the current order and your level.
@@ -29,15 +33,14 @@ The first order arrives the day after you load a save with the mod. To test it s
 
 - **F7** for an easy order: 5 units with Calming, which OG Kush already has. The client waits at the nearest deal spot, at any hour
 - **Shift+F7** for a real order, also nearby and at any hour
-- **F8** for an undercover cop, who asks for something you're carrying (5 units, packaged)
+- **F8** for an undercover cop, who asks for something you're carrying (5 units, packaged). **Shift+F8** for one who changes the meeting place
 - **F9** to write where you're standing to the log
 
 Saves are in `%USERPROFILE%\AppData\LocalLow\TVGS\Schedule I\Saves`.
 
 ## What's planned
 
-- **Undercover cops** in normal orders, not only with the test key.
-- More surprises before 1.0.
+- **Robbers and people following you** next, then a full co-op test before 1.0.
 
 Pairs well with [Mix Calculator](https://github.com/vitiuaprevot/Schedule1-MixCalculatorMod), which helps you work out the mix.
 

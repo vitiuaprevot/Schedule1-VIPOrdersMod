@@ -13,6 +13,9 @@ public sealed class SaveData
     public int Finished { get; set; }
     public int NextOfferAt { get; set; }
 
+    public int Orders { get; set; }
+    public bool LastBad { get; set; }
+
     /// <summary>The effects each regular last bought.</summary>
     public Dictionary<string, string[]> LastOrders { get; set; } = new();
 
@@ -23,14 +26,17 @@ public sealed class SaveData
         Level = book.Progress.Level,
         Finished = book.Progress.Finished,
         NextOfferAt = book.NextOfferAt,
+        Orders = book.History.Orders,
+        LastBad = book.History.LastBad,
         LastOrders = new Dictionary<string, string[]>(lastOrders)
     };
 
     public void ApplyTo(OrderBook book)
     {
         bool usable = Order is { Id: not null, Contact: not null, Wanted: not null, Banned: not null, Spot: not null }
+            && Enum.IsDefined(typeof(Kind), Order.Kind)
             && Enum.IsDefined(typeof(Stage), Stage) && Stage != Stage.None;
         book.Restore(usable ? Order : null, usable ? Stage : Stage.None,
-            new Progress(Levels.Get(Level).Number, Math.Clamp(Finished, 0, 1)), Math.Max(0, NextOfferAt));
+            new Progress(Levels.Get(Level).Number, Math.Clamp(Finished, 0, 1)), Math.Max(0, NextOfferAt), new History(Math.Max(0, Orders), LastBad));
     }
 }

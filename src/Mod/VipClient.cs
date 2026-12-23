@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using S1API.Entities;
 using S1API.Entities.Appearances.AccessoryFields;
@@ -14,9 +15,15 @@ namespace VipOrders;
 /// <summary>Someone who texts orders and waits at the meetup. The host's game controls them.</summary>
 public abstract class VipContact : NPC
 {
-    private const string Talk = "vip_orders_talk", AcceptLabel = "VIP_ACCEPT", PassLabel = "VIP_PASS";
+    private const string Talk = "vip_orders_talk";
 
-    internal static event Action<VipContact>? HandoverChosen, Accepted, Passed;
+    private static readonly Dictionary<string, Word> Buttons = new()
+    {
+        ["VIP_ACCEPT"] = Word.Accept, ["VIP_PASS"] = Word.Pass, ["VIP_ASK"] = Word.Ask, ["VIP_CALL_OFF"] = Word.CallOff
+    };
+
+    internal static event Action<VipContact>? HandoverChosen;
+    internal static event Action<VipContact, Word>? Replied;
 
     protected abstract string VoiceId { get; }
     protected abstract (float Gender, float Height, float Weight, string Hair, Color HairColor, Color32 Skin, string Top, Color TopColor) Look { get; }
@@ -68,21 +75,20 @@ public abstract class VipContact : NPC
     // Reply buttons come back from the save without knowing what they do.
     protected override void OnResponseLoaded(Response response)
     {
-        if (response.Label == AcceptLabel) response.OnTriggered = () => Accepted?.Invoke(this);
-        if (response.Label == PassLabel) response.OnTriggered = () => Passed?.Invoke(this);
+        if (Buttons.TryGetValue(response.Label ?? "", out var word)) response.OnTriggered = () => Replied?.Invoke(this, word);
     }
+
+    private Il2CppScheduleOne.Messaging.MSGConversation? Conversation =>
+        gameObject == null ? null : gameObject.GetComponent<Il2CppScheduleOne.NPCs.NPC>()?.MSGConversation;
 
     // The game sends the buttons to the other player's phone without what they do.
     internal void ConnectReplies()
     {
-        var replies = gameObject.GetComponent<Il2CppScheduleOne.NPCs.NPC>()?.MSGConversation?.currentResponses;
+        var replies = Conversation?.currentResponses;
         if (replies == null) return;
         foreach (var reply in replies)
-        {
-            if (reply == null || reply.callback != null) continue;
-            if (reply.label == AcceptLabel) reply.callback = (Action)(() => Accepted?.Invoke(this));
-            if (reply.label == PassLabel) reply.callback = (Action)(() => Passed?.Invoke(this));
-        }
+            if (reply != null && reply.callback == null && Buttons.TryGetValue(reply.label ?? "", out var word))
+                reply.callback = (Action)(() => Replied?.Invoke(this, word));
     }
 
     internal void Say(string text) => MelonLoader.MelonCoroutines.Start(SayOnceFree(text));
@@ -99,11 +105,38 @@ public abstract class VipContact : NPC
         Dialogue.ShowWorldText(text, 8f);
     }
 
-    internal void TextOffer(string text) => SendTextMessage(text, new[]
+    /// <param name="question">The one question, or null once it's been asked.</param>
+    internal void TextOffer(string text, string? question)
     {
-        new Response { Label = AcceptLabel, Text = "I'm in", OnTriggered = () => Accepted?.Invoke(this) },
-        new Response { Label = PassLabel, Text = "Pass", OnTriggered = () => Passed?.Invoke(this) }
-    });
+        var replies = new List<Response> { Button(Word.Accept, "I'm in"), Button(Word.Pass, "Pass") };
+        if (question != null) replies.Insert(1, Button(Word.Ask, question));
+        Text(text, replies.ToArray());
+    }
+
+    internal void TextOpen(string text) => Text(text, Button(Word.CallOff, "Call it off"));
+
+    /// <summary>For when the order's over: old buttons go away.</summary>
+    internal void TextEnd(string? text)
+    {
+        if (Conversation is { AreResponsesActive: true } conversation) conversation.ClearResponses(true);
+        if (text != null) Text(text);
+    }
+
+    private Response Button(Word word, string text) => new()
+    {
+        Label = Buttons.First(b => b.Value == word).Key, Text = text, OnTriggered = () => Replied?.Invoke(this, word)
+    };
+
+    private void Text(string text, params Response[] replies) => MelonLoader.MelonCoroutines.Start(TextSoon(text, replies));
+
+    // The game clears the buttons after a tap, which would take new ones with it if they were sent straight away.
+    private System.Collections.IEnumerator TextSoon(string text, Response[] replies)
+    {
+        yield return new WaitForSeconds(1.5f);
+        if (gameObject == null) yield break;
+        if (replies.Length == 0) SendTextMessage(text);
+        else SendTextMessage(text, replies);
+    }
 }
 
 public sealed class VipClient : VipContact

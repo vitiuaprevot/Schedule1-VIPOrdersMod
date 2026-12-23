@@ -8,14 +8,17 @@ public enum Stage { None, Offered, Open, Done }
 public enum Outcome { Refused, Paid, Busted }
 public enum Change { None, Expired, Missed }
 
-/// <summary>Times are total in-game minutes. Deadline is 0 until accepted. AnyTime is for test orders.</summary>
+/// <summary>Times are total in-game minutes. Deadline is 0 until accepted. AnyTime is for test orders. Odd: the text sounds off. MovesTo: the client will change the place to this.</summary>
 public sealed record Order(string Id, string Contact, string[] Wanted, string[] Banned, int Amount, int Pay, int Days,
-    string Spot, bool IsCop, int OfferedAt, int Deadline, bool AnyTime);
+    string Spot, Kind Kind, int OfferedAt, int Deadline, bool AnyTime, bool Odd = false, string? MovesTo = null, bool Asked = false);
 public sealed record HandoverRequest(string RequestId, string OrderId, string Seller, int Units, string[] Products);
 public sealed record HandoverResult(string RequestId, string Seller, Outcome Outcome, int Units, int Pay);
 
+/// <summary>What a player can answer by text.</summary>
+public enum Word { Pass, Accept, Ask, CallOff }
+
 /// <summary>What a tapped reply did.</summary>
-public enum Answered { Ignored, Accepted, Passed, TooLate }
+public enum Answered { Ignored, Accepted, Passed, TooLate, Asked, CalledOff }
 
 /// <summary>The host's record of the current order and the crew's level. Only the host changes it.</summary>
 public sealed class OrderBook
@@ -31,6 +34,8 @@ public sealed class OrderBook
     public Stage Stage { get; private set; } = Stage.None;
     public Progress Progress { get; private set; } = Progress.Start;
 
+    public History History { get; private set; }
+
     /// <summary>When the next order may come. 0 means it hasn't been planned yet.</summary>
     public int NextOfferAt { get; private set; }
 
@@ -39,6 +44,7 @@ public sealed class OrderBook
         if (Stage is Stage.Offered or Stage.Open) return false;
         Current = order;
         Stage = Stage.Offered;
+        if (!order.AnyTime) History = new History(History.Orders + 1, order.Kind != Kind.Real);
         return true;
     }
 
@@ -67,8 +73,7 @@ public sealed class OrderBook
         }
         if (Stage == Stage.Open && now >= Current!.Deadline)
         {
-            Progress = Progress.Miss();
-            End(now);
+            WalkAway(now);
             return Change.Missed;
         }
         if (NextOfferAt == 0) PlanNext(now, 1);
@@ -88,9 +93,9 @@ public sealed class OrderBook
         }
         else
         {
-            if (!order.IsCop) Progress = Progress.Finish();
+            if (order.Kind == Kind.Real) Progress = Progress.Finish();
             End(now);
-            result = order.IsCop
+            result = order.Kind == Kind.Sting
                 ? new HandoverResult(request.RequestId, request.Seller, Outcome.Busted, order.Amount, 0)
                 : new HandoverResult(request.RequestId, request.Seller, Outcome.Paid, order.Amount, order.Pay);
         }
@@ -105,14 +110,38 @@ public sealed class OrderBook
     public static bool MeetingNow(Order order, int now) =>
         now < order.Deadline && (order.AnyTime || now % Day >= MeetingStarts);
 
+    /// <summary>Changes the meetup to the place it was always going to move to. False if it isn't moving.</summary>
+    public bool MoveSpot()
+    {
+        if (Stage != Stage.Open || Current?.MovesTo is not { } spot) return false;
+        Current = Current with { Spot = spot, MovesTo = null };
+        return true;
+    }
+
+    /// <summary>For when there's nothing to find at the meetup, so it can't be a trap.</summary>
+    public void TurnReal()
+    {
+        if (Current == null) return;
+        Current = Current with { Kind = Kind.Real };
+        if (!Current.AnyTime) History = History with { LastBad = false };
+    }
+
+    // Not turning up only costs something if the client was real.
+    private void WalkAway(int now)
+    {
+        if (Current!.Kind == Kind.Real) Progress = Progress.Miss();
+        End(now);
+    }
+
     public void Clear() => Restore(null, Stage.None, Progress.Start, 0);
 
-    public void Restore(Order? order, Stage stage, Progress progress, int nextOfferAt)
+    public void Restore(Order? order, Stage stage, Progress progress, int nextOfferAt, History history = default)
     {
         Current = order;
         Stage = stage;
         Progress = progress;
         NextOfferAt = nextOfferAt;
+        History = history;
         _answered.Clear();
     }
 
@@ -132,14 +161,27 @@ public sealed class OrderBook
     /// <summary>
     /// A reply from either player's phone. The same tap can arrive twice, and both players can tap at once, so only the first answer counts.
     /// </summary>
-    public Answered Reply(string orderId, bool yes, int now)
+    public Answered Reply(string orderId, Word word, int now)
     {
         if (Current?.Id == orderId)
         {
-            if (yes ? Accept(orderId, now) : Pass(orderId, now)) return yes ? Answered.Accepted : Answered.Passed;
+            if (word == Word.CallOff)
+            {
+                if (Stage != Stage.Open) return Answered.Ignored;
+                WalkAway(now);
+                return Answered.CalledOff;
+            }
+            if (word == Word.Ask && Stage == Stage.Offered && now < Current.OfferedAt + OfferLasts)
+            {
+                if (Current.Asked) return Answered.Ignored;
+                Current = Current with { Asked = true };
+                return Answered.Asked;
+            }
+            if (word == Word.Accept && Accept(orderId, now)) return Answered.Accepted;
+            if (word == Word.Pass && Pass(orderId, now)) return Answered.Passed;
             if (Current.Deadline > 0) return Answered.Ignored; // already taken
         }
-        if (!yes || (orderId != "" && _toldTooLate == orderId)) return Answered.Ignored;
+        if (word is Word.Pass or Word.CallOff || (orderId != "" && _toldTooLate == orderId)) return Answered.Ignored;
         _toldTooLate = orderId;
         return Answered.TooLate;
     }
