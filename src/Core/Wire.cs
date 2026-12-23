@@ -51,6 +51,19 @@ public static class Wire
         Split(s, 6, out var p) && int.TryParse(p[3], out var amount) && int.TryParse(p[4], out var pay)
             ? new Guest(Read(p[0]), ReadList(p[1]), ReadList(p[2]), amount, pay, p[5] == "1") : null;
 
+    public static string Write(SharedRival r) => Join(Text(r.Id), Text(r.Customer), Text(r.Spot), r.From, r.Until, r.Test ? 1 : 0, r.Running ? 1 : 0, Text(r.Over), r.Cash);
+
+    public static SharedRival? ReadRival(string? s) =>
+        Split(s, 9, out var p) && int.TryParse(p[3], out var from) && int.TryParse(p[4], out var until) && int.TryParse(p[8], out var cash)
+            ? new SharedRival(Read(p[0]), Read(p[1]), Read(p[2]), from, until, p[5] == "1", p[6] == "1", Read(p[7]), cash) : null;
+
+    public static string Write(SharedHeist h) => Join(Text(h.Id), (int)h.Phase, Text(h.Teller), Text(h.Spot), h.From, h.Until, h.Progress, h.Alarm ? 1 : 0, Text(h.Carrier), Text(h.Over), Text(h.Product), h.Jars, h.Cash);
+
+    public static SharedHeist? ReadHeist(string? s) =>
+        Split(s, 13, out var p) && int.TryParse(p[1], out var phase) && Enum.IsDefined(typeof(Phase), phase) && int.TryParse(p[4], out var from) && int.TryParse(p[5], out var until)
+        && int.TryParse(p[6], out var progress) && int.TryParse(p[11], out var jars) && int.TryParse(p[12], out var cash)
+            ? new SharedHeist(Read(p[0]), (Phase)phase, Read(p[2]), Read(p[3]), from, until, progress, p[7] == "1", Read(p[8]), Read(p[9]), Read(p[10]), jars, cash) : null;
+
     public static string Write(OfferReply r) => Join(Text(r.OrderId), (int)r.Word);
 
     // In centimetres, because decimals are written differently in some languages.

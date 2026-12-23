@@ -432,15 +432,14 @@ System.Globalization.CultureInfo.CurrentCulture = new("de-DE");
 Check("whatever language the computer uses", Wire.ReadCallOut(Wire.Write(call)) is { } c2 && MathF.Abs(c2.X + 11.5f) < 0.02f);
 System.Globalization.CultureInfo.CurrentCulture = culture;
 Check("junk call-outs are ignored", Wire.ReadCallOut("") == null && Wire.ReadCallOut("c|b|1|x|0|0") == null);
-Check("says how far and which way from the client", Popups.CalledOut(true, 16f, 16f) == ("Near the client", "Cop, 23 m NE") && Popups.CalledOut(false, -20f, 0f) == ("Near the client", "Shady guy, 20 m W") && Popups.CalledOut(false, 1f, -20f).Text == "Shady guy, 20 m S");
-Check("away from any client it points to the map", Popups.CalledOut(true, 90f, 0f) == ("Look out", "Cop, on your map") && Popups.CalledOut(false, null, null) == ("Look out", "Shady guy, on your map"));
+Check("says how far and which way from the client", Popups.CalledOut(true, 16f, 16f, 0, 0) == ("Near the client", "Cop, 23 m NE") && Popups.CalledOut(false, -20f, 0f, 0, 0) == ("Near the client", "Shady guy, 20 m W") && Popups.CalledOut(false, 1f, -20f, 0, 0).Text == "Shady guy, 20 m S");
+Check("away from any client it counts from where you are", Popups.CalledOut(true, 90f, 0f, 0f, 45f) == ("From where you are", "Cop, 45 m N") && Popups.CalledOut(false, null, null, -30f, 0f) == ("From where you are", "Shady guy, 30 m W") && Popups.CalledOut(true, 10f, 0f, 500f, 0f).Title == "Near the client");
 bool fits = true;
 for (int a = 0; a < 360; a += 5) for (int m = 1; m < 200; m += 7) foreach (var isCop in new[] { true, false })
-    if (Popups.CalledOut(isCop, m * MathF.Sin(a), m * MathF.Cos(a)) is var p && (p.Text.Length > 22 || p.Title.Length > 22)) fits = false;
+    if (Popups.CalledOut(isCop, m * MathF.Sin(a), m * MathF.Cos(a), 9 * m * MathF.Sin(a), 9 * m * MathF.Cos(a)) is var p && (p.Text.Length > 22 || p.Title.Length > 22)) fits = false;
 Check("every call-out fits in the pop-up", fits);
 var board = new CallOutBoard();
-Check("each call-out shows once", board.Add(call, 10f) && !board.Add(call, 11f));
-Check("and comes off the map after two minutes", board.Expired(129f).Count == 0 && board.Expired(131f) is ["c1"] && board.Expired(132f).Count == 0 && !board.Add(call, 133f));
+Check("each call-out shows once", board.Add(call) && !board.Add(call));
 
 // Two-person jobs
 
@@ -737,6 +736,11 @@ var noCops = new Door(1, new Random(1), 0f); noCops.Tick(30f, null); noCops.Skip
 Check("with no officers free it stays quiet", !noCops.Coming && noCops.Tick(9999f, null) == Knock.None);
 
 var flyerP = SharedParty.Of(nightP = Going(), 2, "ra|id");
+var sharedC = new SharedOrder("o", Stage.Offered, "vip_dez", ["calm", "glow"], ["spicy"], 5, 500, "s", 0);
+Check("other mods can read what a client wants", Cards.Of(sharedC, null) is ["Dez\t5\t500\tcalm,glow\tspicy"]);
+Check("a job is one recipe for both clients", Cards.Of(sharedC with { PartnerContact = "vip_june", Stage = Stage.Open }, null) is ["Dez\t10\t1000\tcalm,glow\tspicy"]);
+Check("nothing to cook once it's over", Cards.Of(sharedC with { Stage = Stage.Done }, null).Length == 0 && Cards.Of(null, null).Length == 0);
+Check("everyone at the party who's still waiting counts", Cards.Of(null, flyerP).Length == flyerP.Guests.Count(g => !g.Served) && Cards.Of(null, flyerP).Length > 1);
 Check("the other player hears about the party", Wire.ReadParty(Wire.Write(flyerP)) is { } heardP && heardP.Id == nightP.Id && heardP.On && heardP is { Host: "vip_dez", Spot: "docks", Calls: 2, Raid: "ra|id", Up: "" } && heardP.Guests.Length == 4 && heardP.Guests[1] is { Contact: "vip_june", Amount: 2, Pay: 100, Served: false } && heardP.Guests[1].Wanted.SequenceEqual(["glowing"]));
 Check("no party is fine too", Wire.ReadParty(Wire.Write(SharedParty.Of(new Party(), 0, ""))) is { On: false, Guests.Length: 0 } && Wire.ReadParty("") == null && Wire.ReadParty("a|b") == null);
 nightP.CallUp(rng, eveningP);
@@ -837,7 +841,9 @@ Check("Marlow never shouts", new[] { Voices.OfferExpired(marlowId), Voices.TooLa
 Check("nobody counts four guests", everyone.Where(v => v != Voices.Stranger).All(v => !Voices.PartyMissed(v.Id).Contains("Four")));
 Parcel[] parcels = [new("ogkush", "jar", 3, 2), new("meth", "baggie", 1, 5)];
 Check("product a robber took is saved", System.Text.Json.JsonSerializer.Deserialize<SaveData>(System.Text.Json.JsonSerializer.Serialize(SaveData.From(new OrderBook(new Random(1)), new(), owed: parcels)))!.Owed.SequenceEqual(parcels) && System.Text.Json.JsonSerializer.Deserialize<SaveData>("{}")!.Owed.Length == 0);
-Check("nobody is called someone", new[] { Popups.CalledOut(false, 5, 5).Text, Popups.CalledOut(false, null, null).Text, Popups.Followed.Text, Popups.CalledOutBy(new CallOut("a", "Bo", false, 0, 0, 0)) }.All(t => !t.Contains("Someone")) && Popups.CalledOut(false, null, null).Text.Length <= 24);
+Check("nobody is called someone", new[] { Popups.CalledOut(false, 5, 5, 0, 0).Text, Popups.CalledOut(false, null, null, 9, 9).Text, Popups.Followed.Text, Popups.CalledOutBy(new CallOut("a", "Bo", false, 0, 0, 0)) }.All(t => !t.Contains("Someone")) );
+
+StreetTests.Run(Check);
 
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;

@@ -23,26 +23,11 @@ public static class Aim
     }
 }
 
-/// <summary>The call-outs on this player's map.</summary>
+/// <summary>The call-outs this player has seen.</summary>
 public sealed class CallOutBoard
 {
-    private const float Lasts = 120f;
     private readonly HashSet<string> _known = new();
-    private readonly Dictionary<string, float> _until = new();
 
     /// <summary>False if this one has been shown before.</summary>
-    public bool Add(CallOut call, float now)
-    {
-        if (!_known.Add(call.Id)) return false;
-        _until[call.Id] = now + Lasts;
-        return true;
-    }
-
-    /// <summary>The ones to take off the map now. Says each once.</summary>
-    public List<string> Expired(float now)
-    {
-        var old = _until.Where(u => now >= u.Value).Select(u => u.Key).ToList();
-        foreach (var id in old) _until.Remove(id);
-        return old;
-    }
+    public bool Add(CallOut call) => _known.Add(call.Id);
 }

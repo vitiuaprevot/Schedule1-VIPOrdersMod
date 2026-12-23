@@ -42,7 +42,7 @@ public sealed record HandoverRequest(string RequestId, string OrderId, string Se
 public sealed record HandoverResult(string RequestId, string Seller, Outcome Outcome, int Units, int Pay);
 
 /// <summary>What a player can answer by text.</summary>
-public enum Word { Pass, Accept, Ask, CallOff, More, Bait, Turn, CutOff, Cater, Skip }
+public enum Word { Pass, Accept, Ask, CallOff, More, Bait, Turn, CutOff, Cater, Skip, Rob, LeaveIt, Threaten }
 
 /// <summary>What a tapped reply did.</summary>
 public enum Answered { Ignored, Accepted, Passed, TooLate, Asked, CalledOff, Raised, Firm, Walked }

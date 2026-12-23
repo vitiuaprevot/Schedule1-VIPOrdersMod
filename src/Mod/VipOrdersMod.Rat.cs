@@ -31,9 +31,9 @@ public sealed partial class VipOrdersMod
         _toldOver = null;
     }
 
-    private string[] Suspects() => Voices.Regulars.Select(v => v.Id).Where(id => _rat.Test || _lastOrders.ContainsKey(id)).ToArray();
+    private string[] Suspects() => Voices.Regulars.Select(v => v.Id).Where(id => (_rat.Test || _lastOrders.ContainsKey(id)) && !_rival.Away(GameFacts.Now).Contains(id)).ToArray();
 
-    private bool OrderGoing => _book.Stage is Stage.Offered or Stage.Open || _party.Going;
+    private bool OrderGoing => _book.Stage is Stage.Offered or Stage.Open || _party.Going || _heist.Going;
 
     // Host
 

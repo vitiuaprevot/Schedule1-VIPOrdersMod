@@ -90,6 +90,9 @@ internal sealed class GameFacts : IKitchen
         return effectId;
     }
 
+    /// <summary>Where something of ours is going on already.</summary>
+    public static System.Func<HashSet<string>> Taken { get; set; } = () => new();
+
     /// <summary>The id of a deal location in an unlocked area: random, or the one nearest to a point.</summary>
     public static string? PickSpot(System.Random rng, Vector3? near = null)
     {
@@ -111,6 +114,8 @@ internal sealed class GameFacts : IKitchen
     private static List<DeliveryLocation> Quiet(IEnumerable<DeliveryLocation> spots)
     {
         var all = spots.ToList();
+        var taken = Taken();
+        if (all.Where(s => !taken.Contains(s.StaticGUID)).ToList() is { Count: > 0 } free) all = free;
         var quiet = all.Where(s => s.ScheduledContracts == null || s.ScheduledContracts.Count == 0).ToList();
         return quiet.Count > 0 ? quiet : all;
     }

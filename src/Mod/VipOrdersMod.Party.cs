@@ -73,7 +73,7 @@ public sealed partial class VipOrdersMod
 
     private List<string> Around(bool everyone)
     {
-        var away = _rat.Away(GameFacts.Now);
+        var away = Away(GameFacts.Now);
         return Voices.Regulars.Select(v => v.Id).Where(id => (everyone || _lastOrders.ContainsKey(id)) && !away.Contains(id)).ToList();
     }
 
@@ -119,22 +119,32 @@ public sealed partial class VipOrdersMod
         }
         if (_pause.On)
         {
-            if (!_party.Hold(now)) return;
-            LoggerInstance.Msg("Orders are paused, so the party moves to tomorrow.");
-            CloseDoor();
-            VipContact.Find(_party.State.Host)?.TextOnly(Voices.PartyMoved(_party.State.Host));
+            if (_party.Hold(now)) PartyMoves();
+            CrowdTick(now, true);
             return;
         }
         var ending = _party.PassTime(now);
         if (ending != Ending.None) PartyOver(ending, now);
-        CrowdTick(now);
+        CrowdTick(now, false);
         if (!_party.Open(now) || GameFacts.Spot(_party.State.Spot) is not { } spot) return;
         var stand = spot.CustomerStandPoint.position;
         if (_party.Up == null && Time.time >= _upAt && (_upAt > 0 || AnyoneWithin(Arrived, stand)) && _party.CallUp(_rng, now, id => IsHere(id) || _floor == null) is { } up)
             LoggerInstance.Msg($"{Voices.Get(up).Name} wants an order.");
         if (_party.Served == 0) return;
+        if (_door == null && !AnyoneWithin(Arrived, stand)) return; // after loading, or a party that moved
         _door ??= new Door(Party.Visits(_rat.Cops, _party.State.Guests.Any(g => g.Contact == _rat.Who)), _rng, Time.time);
         WatchDoor(stand, now);
+    }
+
+    /// <summary>Nobody could come all evening, so everything starts again tomorrow.</summary>
+    private void PartyMoves()
+    {
+        LoggerInstance.Msg("Orders are paused, so the party moves to tomorrow.");
+        CloseDoor();
+        _show = _placedFor = "";
+        _showUntil = _upAt = 0;
+        _wentHome = false;
+        VipContact.Find(_party.State.Host)?.TextOnly(Voices.PartyMoved(_party.State.Host));
     }
 
     private void WatchDoor(Vector3 stand, int now)
@@ -200,7 +210,7 @@ public sealed partial class VipOrdersMod
             || Vector3.Distance(guest.Position, spot.CustomerStandPoint.position) > ServeWithin) return refused;
         bool before = _party.AllServed;
         int served = _party.Served;
-        var result = _party.HandOver(request, now, GameFacts.EffectsOf, _hype.FullNext);
+        var result = _party.HandOver(request, now, GameFacts.EffectsOf, _floor != null && _hype.FullNext);
         if (_party.Served > served) _hype.Serve();
         LoggerInstance.Msg($"Party handover: {result}. {_party.Served} of {_party.State.Guests.Length} served.");
         if (result.Outcome != Outcome.Paid) return result;
@@ -278,7 +288,7 @@ public sealed partial class VipOrdersMod
         PartyShow.Set(_flyer?.Show ?? "", _flyer?.Hype ?? 0);
         // Just after loading, nobody can speak yet and the screen hides the pop-ups.
         if (_flyer is not { } p || Time.unscaledTime < _readyAt + 5f) return;
-        if (p.Open(GameFacts.Now) && p.Id != _toldParty) { _toldParty = p.Id; Notify(Popups.PartyStarted(Voices.Get(p.Host).Name, p.Until)); }
+        if (p.Open(GameFacts.Now) && $"{p.Id} {p.From}" != _toldParty) { _toldParty = $"{p.Id} {p.From}"; Notify(Popups.PartyStarted(Voices.Get(p.Host).Name, p.Until)); }
         if (p.Open(GameFacts.Now)) Explain(p);
         if (p.Up != _toldUp)
         {

@@ -34,6 +34,9 @@ internal sealed class SteamRoom
         }
     }
 
+    /// <summary>Which lobby this is, or 0.</summary>
+    public ulong Id => Active ? _lobby : 0;
+
     public ulong Me => SteamUser.GetSteamID().m_SteamID;
     public ulong Host => SteamMatchmaking.GetLobbyOwner(Room).m_SteamID;
     public bool IsHost => Me == Host;

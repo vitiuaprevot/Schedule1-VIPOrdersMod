@@ -5,19 +5,16 @@ using Il2CppScheduleOne;
 using Il2CppScheduleOne.NPCs;
 using Il2CppScheduleOne.PlayerScripts;
 using Il2CppScheduleOne.Police;
-using S1API.Map;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using VipOrders.Core;
 
 namespace VipOrders;
 
-/// <summary>Pointing people out to the other player. Each player's game does its own pointing and its own map.</summary>
+/// <summary>Pointing people out to the other player. Each player's game does its own pointing.</summary>
 internal static class CallOuts
 {
-    private const string Marker = "vip_orders_callout_";
     private static CallOutBoard _board = new();
-    private static readonly HashSet<string> Shown = new();
 
     /// <summary>Whether the key was just pressed while walking around, not in a menu or typing.</summary>
     public static bool Pressed =>
@@ -46,28 +43,12 @@ internal static class CallOuts
         return new CallOut(Guid.NewGuid().ToString("N")[..8], Player.Local.PlayerName, people[hit].TryCast<PoliceOfficer>() != null, at.x, at.y, at.z);
     }
 
-    /// <summary>Puts it on this player's map. The pop-up to show, or null if it's been shown already.</summary>
-    public static (string Title, string Text)? Show(CallOut call, Vector3? client)
+    /// <summary>The pop-up to show on this player's screen, or null if it's been shown already.</summary>
+    public static (string Title, string Text)? Show(CallOut call, Vector3? client, Vector3 me)
     {
-        if (!_board.Add(call, Time.unscaledTime)) return null;
-        new MapPOIBuilder(Marker + call.Id).WithLabel(Popups.CalledOutBy(call)).WithPosition(new Vector3(call.X, call.Y, call.Z)).Build();
-        Shown.Add(call.Id);
-        return Popups.CalledOut(call.Cop, call.X - client?.x, call.Z - client?.z);
+        if (!_board.Add(call)) return null;
+        return Popups.CalledOut(call.Cop, call.X - client?.x, call.Z - client?.z, call.X - me.x, call.Z - me.z);
     }
 
-    public static void Tick()
-    {
-        foreach (var id in _board.Expired(Time.unscaledTime))
-        {
-            MapPOIManager.Remove(Marker + id);
-            Shown.Remove(id);
-        }
-    }
-
-    public static void Forget()
-    {
-        foreach (var id in Shown) MapPOIManager.Remove(Marker + id);
-        Shown.Clear();
-        _board = new();
-    }
+    public static void Forget() => _board = new();
 }

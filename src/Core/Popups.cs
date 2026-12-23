@@ -34,18 +34,30 @@ public static class Popups
         NobodyHiding = ("Test key", "Nobody's hiding"), NoRobber = ("Test key", "There's no robber"), Followed = ("Test key", "He'll be here in 15 s"), NotFollowed = ("Test key", "No place to follow you"), CantYet = ("Test key", "Can't do that yet");
     public static (string Title, string Text) TestRat(string name) => ("Test key", $"{name} is the rat");
 
+    public static readonly (string Title, string Text) RivalSelling = ("Rico's on your turf", "Go tell him to leave"), RivalRuns = ("Rico's running", "Corner him!"), RivalGuard = ("Rico brought muscle", "One of you chase Rico"),
+        RivalSlipped = ("Rico got away", "He'll be back tomorrow");
+    public static (string Title, string Text) RivalScared(int cash) => ("Rico's gone", $"He dropped ${cash.ToString("N0", CultureInfo.InvariantCulture)}");
+    public static (string Title, string Text) RivalLost(string name) => (Mod, $"Rico took {name}");
+
+    public static readonly (string Title, string Text) StashOpen = ("The stash is there", "Don't let guards see"), StashTake = ("Taking the stash", "Stay next to it"), StashSlow = ("Taking the stash", "A lookout speeds it up"),
+        StashCover = ("Keep watch", "Your friend's on it"), GuardNear = ("Watch out", "A guard is close"), StashSpotted = ("They saw you!", "Grab it or run"), StashCalm = ("The guards calmed down", "Try again"),
+        StashCarry = ("You've got the bag!", "Get 60 m away"), StashFriend = ("They've got the bag!", "Get out of there"), StashLost = ("The gang took it back", "Better luck next time"), StashGone = ("The stash is gone", "They moved it");
+    public static (string Title, string Text) StashAway(int cash) => ("You got away!", $"Your cut: ${cash.ToString("N0", CultureInfo.InvariantCulture)}");
+
     private const float NearClient = 60f;
     private static readonly string[] Ways = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
 
     /// <param name="east">How far east of the client they are, or null without a meetup.</param>
-    public static (string Title, string Text) CalledOut(bool cop, float? east, float? north)
+    /// <param name="myEast">How far east of this player they are.</param>
+    public static (string Title, string Text) CalledOut(bool cop, float? east, float? north, float myEast, float myNorth)
     {
-        var who = cop ? "Cop" : "Shady guy";
-        if (east is not { } x || north is not { } z || MathF.Sqrt(x * x + z * z) is var metres && metres > NearClient) return ("Look out", $"{who}, on your map");
-        var way = Ways[((int)MathF.Round(MathF.Atan2(x, z) / (MathF.PI / 4)) + 8) % 8];
-        return ("Near the client", $"{who}, {metres:F0} m {way}");
+        bool near = east is { } x && north is { } z && MathF.Sqrt(x * x + z * z) <= NearClient;
+        return near ? ("Near the client", Where(cop, east!.Value, north!.Value)) : ("From where you are", Where(cop, myEast, myNorth));
     }
 
-    /// <summary>The label on a call-out's map marker.</summary>
+    private static string Where(bool cop, float east, float north) =>
+        $"{(cop ? "Cop" : "Shady guy")}, {MathF.Sqrt(east * east + north * north):F0} m {Ways[((int)MathF.Round(MathF.Atan2(east, north) / (MathF.PI / 4)) + 8) % 8]}";
+
+    /// <summary>A call-out in the log.</summary>
     public static string CalledOutBy(CallOut call) => $"{(call.Cop ? "Cop" : "Shady guy")}, called out by {call.Caller}";
 }

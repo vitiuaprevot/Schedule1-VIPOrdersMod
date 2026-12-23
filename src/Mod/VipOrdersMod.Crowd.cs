@@ -75,13 +75,14 @@ public sealed partial class VipOrdersMod
     }
 
     /// <summary>Call often. Goes on for a while after the party itself.</summary>
-    private void CrowdTick(int now)
+    /// <param name="paused">Nobody can be served now, so nobody gets bored either.</param>
+    private void CrowdTick(int now, bool paused)
     {
         bool open = _party.Open(now);
         if (open) PlanFloor();
         if (!open && _showUntil > 0 && Time.time > _showUntil) { _show = ""; _showUntil = 0; LoggerInstance.Msg("The music stopped."); }
         if (_floor == null || !S1API.Entities.NPC.CustomNpcsReady) return;
-        if (open) _hype.Tick(0.5, _party.Up != null);
+        if (open && !paused) _hype.Tick(0.5, _party.Up != null);
         if (Time.time < _runUntil) return;
 
         bool on = _show != "";
@@ -122,6 +123,9 @@ public sealed partial class VipOrdersMod
                 if (goer.Way != default) body.Movement.SetDestination(goer.Way);
                 goer.Where = Whereabouts.Leaving;
                 break;
+            case Whereabouts.Here when Vector3.Distance(who.Position, place) >= 3f: // pushed aside
+                goer.Where = Whereabouts.Coming;
+                break;
             case Whereabouts.Coming:
                 if (Vector3.Distance(who.Position, place) < 1.2f) goer.Where = Whereabouts.Here;
                 else if (!body.Movement.IsMoving) body.Movement.SetDestination(place);
@@ -140,7 +144,7 @@ public sealed partial class VipOrdersMod
     private void WalkOff()
     {
         _wentHome = true;
-        foreach (var id in _places.Keys.Where(id => !Party.IsCrowd(id) && State(id).Where != Whereabouts.Leaving && _book.Current?.Has(id) != true && IsHere(id)).ToList())
+        foreach (var id in _places.Keys.Where(id => !Party.IsCrowd(id) && State(id).Where != Whereabouts.Leaving && !(_book.Stage is Stage.Offered or Stage.Open && _book.Current!.Has(id)) && IsHere(id)).ToList())
         {
             if (VipContact.Find(id) is not { } who || Body(who) is not { IsConscious: true } body) continue;
             Stop(id);

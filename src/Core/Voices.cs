@@ -13,7 +13,7 @@ namespace VipOrders.Core;
 public sealed record Voice(string Id, string Name, string[] Offers, string[] OddOffers, string But, string Details, string Paid, string Missed,
     string Recall, string Dodge);
 
-public static class Voices
+public static partial class Voices
 {
     private const string Marlow = "vip_marlow";
 
@@ -188,9 +188,7 @@ public static class Voices
     public static string Comes(string id, bool? tonight, string place)
     {
         var text = Shadies[id].Comes.Replace("{when}", tonight switch { true => "tonight at 6pm", false => "tomorrow at 6pm", _ => "right now" }).Replace("{place}", place);
-        for (int i = 0; i < text.Length; i++) // {when} can start a sentence
-            if (char.IsLetter(text[i]) && (i == 0 || i > 1 && ".!?".Contains(text[i - 2]) && text[i - 1] == ' ')) text = text[..i] + char.ToUpperInvariant(text[i]) + text[(i + 1)..];
-        return Styled(Get(id), text);
+        return Styled(Get(id), Sentences(text)); // {when} can start a sentence
     }
 
     /// <summary>When the police had nowhere to hide.</summary>

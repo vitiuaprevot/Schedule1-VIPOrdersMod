@@ -32,7 +32,10 @@ internal static class Inventory
     // What a robber has, and what's on its way back. Normal deals touch neither.
     private static readonly List<ItemInstance> Stolen = new(), Owed = new();
 
-    public static void Forget() { Stolen.Clear(); Owed.Clear(); }
+    // Handed over, but the host hasn't answered yet.
+    private static readonly List<ItemInstance> Held = new();
+
+    public static void Forget() { Stolen.Clear(); Owed.Clear(); Held.Clear(); }
     /// <summary>For the save. A robber is gone after loading, so what they took counts as coming back too.</summary>
     public static Parcel[] Missing() => Owed.Concat(Stolen).Select(i => i.Cast<ProductItemInstance>())
         .Select(p => new Parcel(p.ID, p.PackagingID ?? "", (int)p.Quality, p.Quantity)).ToArray();
@@ -65,17 +68,34 @@ internal static class Inventory
         return true;
     }
 
-    public static bool Take(SharedOrder order, bool robbed)
+    /// <summary>Takes it out of the player's hands until the host has answered, see <see cref="Settle"/>.</summary>
+    public static bool Take(SharedOrder order)
     {
         var slots = Suitable(order);
         var picked = Choose(slots, order.Amount);
         if (picked == null) return false;
         foreach (var p in picked)
         {
-            if (robbed) Stolen.Add(slots[p.Slot].ItemInstance.GetCopy(p.Count));
+            Held.Add(slots[p.Slot].ItemInstance.GetCopy(p.Count));
             slots[p.Slot].ChangeQuantity(-p.Count, false);
         }
         return true;
+    }
+
+    /// <summary>The deal went through.</summary>
+    /// <param name="robbed">They took it without paying, so it may come back.</param>
+    public static void Settle(bool robbed)
+    {
+        if (robbed) Stolen.AddRange(Held);
+        Held.Clear();
+    }
+
+    /// <summary>There was no deal. False while there's no room for all of it.</summary>
+    public static bool Undo()
+    {
+        Owed.AddRange(Held);
+        Held.Clear();
+        return GiveBack();
     }
 
     public static void Pay(int amount) => MoneyManager.Instance.ChangeCashBalance(amount, true, true);

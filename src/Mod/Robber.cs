@@ -98,12 +98,18 @@ internal static class Robber
     {
         if (_goon != null)
         {
-            if (_goon.Behaviour.CombatBehaviour.Active) _goon.Behaviour.CombatBehaviour.Disable_Networked(null);
-            Leaving.Add((_goon, from is { } point ? WayOut(_goon, point) : null));
+            SendOff(_goon, from);
         }
         _goon = null;
         _seller = null;
         _until = 0;
+    }
+
+    /// <inheritdoc cref="Leave"/>
+    internal static void SendOff(CartelGoon goon, Vector3? from)
+    {
+        if (goon.Behaviour.CombatBehaviour.Active) goon.Behaviour.CombatBehaviour.Disable_Networked(null);
+        Leaving.Add((goon, from is { } point ? WayOut(goon, point) : null));
     }
 
     private static Vector3? WayOut(CartelGoon goon, Vector3 from)
@@ -134,7 +140,7 @@ internal static class Robber
     }
 
     // Thugs have a daily routine, which would walk them out of hiding.
-    private static void Routine(CartelGoon goon, bool on)
+    internal static void Routine(CartelGoon goon, bool on)
     {
         var routine = goon.GetComponentInChildren<Il2CppScheduleOne.NPCs.NPCScheduleManager>(true);
         if (routine == null || routine.ScheduleEnabled == on) return;

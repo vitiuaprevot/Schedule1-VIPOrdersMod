@@ -31,8 +31,10 @@ public sealed class SaveData
 
     public RatState? Rat { get; set; }
     public PartyState? Party { get; set; }
+    public RivalState? Rival { get; set; }
+    public HeistState? Heist { get; set; }
 
-    public static SaveData From(OrderBook book, Dictionary<string, string[]> lastOrders, Trust? trust = null, Rat? rat = null, Party? party = null, Parcel[]? owed = null) => new()
+    public static SaveData From(OrderBook book, Dictionary<string, string[]> lastOrders, Trust? trust = null, Rat? rat = null, Party? party = null, Parcel[]? owed = null, Rival? rival = null, Heist? heist = null) => new()
     {
         Order = book.Current,
         Stage = book.Stage,
@@ -46,7 +48,9 @@ public sealed class SaveData
         Trust = trust?.Deals ?? new(),
         Owed = owed ?? Array.Empty<Parcel>(),
         Rat = rat?.Saved,
-        Party = party?.State
+        Party = party?.State,
+        Rival = rival?.Saved,
+        Heist = heist?.Saved
     };
 
     public void ApplyTo(OrderBook book)

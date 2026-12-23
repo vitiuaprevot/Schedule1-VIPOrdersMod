@@ -20,7 +20,8 @@ public abstract class VipContact : NPC
     private static readonly Dictionary<string, Word> Buttons = new()
     {
         ["VIP_ACCEPT"] = Word.Accept, ["VIP_PASS"] = Word.Pass, ["VIP_ASK"] = Word.Ask, ["VIP_CALL_OFF"] = Word.CallOff, ["VIP_MORE"] = Word.More,
-        ["VIP_BAIT"] = Word.Bait, ["VIP_TURN"] = Word.Turn, ["VIP_CUT_OFF"] = Word.CutOff, ["VIP_CATER"] = Word.Cater, ["VIP_SKIP"] = Word.Skip
+        ["VIP_BAIT"] = Word.Bait, ["VIP_TURN"] = Word.Turn, ["VIP_CUT_OFF"] = Word.CutOff, ["VIP_CATER"] = Word.Cater, ["VIP_SKIP"] = Word.Skip,
+        ["VIP_ROB"] = Word.Rob, ["VIP_LEAVE_IT"] = Word.LeaveIt
     };
 
     internal static event Action<VipContact>? HandoverChosen;
@@ -136,6 +137,13 @@ public abstract class VipContact : NPC
     internal bool ShowInviteButtons() => Show(ForInvite());
 
     private Response[] ForInvite() => new[] { Button(Word.Cater, "We'll be there"), Button(Word.Skip, "Can't make it") };
+
+    internal void TextStash(string text, Func<bool> still) => Text(text, still, ForStash());
+
+    /// <inheritdoc cref="ShowOfferButtons"/>
+    internal bool ShowStashButtons() => Show(ForStash());
+
+    private Response[] ForStash() => new[] { Button(Word.Rob, "We'll take it"), Button(Word.LeaveIt, "Too risky") };
 
     internal void TextOpen(string text, Func<bool> still) => Text(text, still, Button(Word.CallOff, "Call it off"));
 

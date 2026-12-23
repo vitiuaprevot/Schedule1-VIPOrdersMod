@@ -4,7 +4,7 @@ A mod for [Schedule I](https://store.steampowered.com/app/3164500/Schedule_I/) w
 
 This is an unofficial fan-made mod. It isn't made or supported by the game's developer.
 
-**Status: 0.12.0 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers, tails, two-person jobs, the rat and parties are in. It's been tested in the game with one player. Co-op hasn't been tried with two real players yet, so back up your saves first. **Co-op didn't work in any version before 0.10.0,** so everyone needs this one.
+**Status: 0.13.0 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers, tails, two-person jobs, the rat, parties, the rival dealer and the stash are in. It's been tested in the game with one player. Co-op hasn't been tried with two real players yet, so back up your saves first. **Co-op didn't work in any version before 0.10.0,** so everyone needs this one.
 
 ## How it works
 
@@ -18,7 +18,7 @@ This is an unofficial fan-made mod. It isn't made or supported by the game's dev
 - **Regulars learn to trust you.** After two good deals they pay 10% more, and after five 20% more. Missing a deadline or calling off a real order costs you two deals' worth of trust.
 - **Friends warn you:** a regular you've done three good deals with may text you when someone else's order is a trap. They miss some, and now and then they're wrong.
 - **Look around before you hand over.** Every cop has one or two officers waiting 15 to 35 metres away, standing still. Hand it over anyway and they run in after whoever did.
-- **Spotted someone?** Look at them and press **G**. You both get a pop-up with how far and which way they are from the client, and a marker on the map for two minutes. It works on anyone, so you still have to decide if they're trouble.
+- **Spotted someone?** Look at them and press **G**. You both get a pop-up with how far and which way they are from the client, or from you if there's no client nearby. It works on anyone, so you still have to decide if they're trouble.
 - **Or a robber:** about 1 in 10 clients has someone out of uniform waiting nearby. Hand it over and they attack. Knock them out within 90 seconds and you get your product back, but they get away if you run too far, get arrested or go down. Knock them out first and the client leaves, at no cost.
 - **Watch your back:** after some real deals, someone follows the seller. Get far away to lose them. Lead them to a property you own and your next three orders are twice as likely to be cops.
 - **One of your regulars may be a rat.** Now and then one starts talking to the police, and cops turn up more often. Another regular will text you who they suspect, but they can be wrong.
@@ -28,12 +28,18 @@ This is an unofficial fan-made mod. It isn't made or supported by the game's dev
 - **Hype:** every order you hand over gets the party going: louder music, more people, more dancing. Keep someone waiting for more than 30 seconds and it drops, and people go home.
 - **The big finish:** serve every regular while the hype is up and the whole place dances. The host pays you 25% extra, and two people from the crowd want to buy too, for half as much again as usual. Bring some spare product. The music plays on for a while after the last one.
 - **Watch the door:** once the first guest is served, a cop walks over, usually twice. It's once if things are calm with the police, and three times if one of the guests is the rat. Look at him and press **G** before he gets there and he leaves. It takes him 10 to 25 seconds. Miss him and it's a raid: the music cuts out, everyone runs, and any player nearby is wanted. Best with one of you serving and the other watching. Serve all the regulars and they trust you more. Serve nobody and the host trusts you less.
+- **Rico, the rival dealer:** once two regulars have bought from you, a dealer called Rico may start selling to one of them. Another regular texts you where he stands, from 4pm to 9pm for two evenings. Until he's gone, that customer doesn't order from you.
+- **Scare him off:** talk to him and pick "This is our turf. Get lost." He runs, faster than you walk but slower than you sprint. Stay within a few metres of him for about four seconds and he gives up, or half that or less with one of you on each side. Knocking him out works too. In co-op he has a bodyguard, so one of you deals with him while the other chases. You each get the cash he drops, your customer comes back and trusts you more.
+- **If he gets away,** he's back the next evening. Miss him then too, or ignore him, and he keeps the customer for six days.
+- **A gang's stash:** now and then a regular tells you where a gang keeps its product, instead of ordering. Say yes and it's there from 5pm to 9pm, with two guards walking around it. Stand right next to it for 13 seconds to take it, or half that if the other player keeps watch within 40 metres.
+- **Don't be seen.** Guards see about 15 metres ahead, and only 7 if you crouch. If one spots you or you hit one, they attack. Run more than 70 metres and they calm down after a while, so you can try again.
+- **Then get away:** when it's taken, they always come after you. Whoever has the bag must get 60 metres from the stash with no guard close behind. Go down or get arrested and it's lost. You each get cash, and the one with the bag gets the jars.
 - **Call it off** by text if you don't like it. That's free if it was a cop or a robber, but counts as a missed deadline if the client was real. They'll tell you which.
 - **Plans change:** about 1 in 4 meetups move to a new place when you first get close.
 - **Two-person jobs:** with two or more players in the game, about 1 in 4 orders from level 2 has two clients at two places far apart, each wanting half. Hand over both within 30 in-game minutes (about 30 seconds) of each other for 50% extra. Slower than that, or alone, the second half still pays its normal price. If it's a trap, only one of the two clients is bad.
 - **In co-op,** either player can answer the texts, hand over the order and get paid. The first answer counts.
 
-Your orders are kept with the host's save, and so is product a robber took from the host. If a robber takes something from another player, they lose it if they leave before getting it back. Removing the mod loses the current order, your level, your regulars' trust, the rat and any party. The rest of your save isn't touched.
+Your orders are kept with the host's save, and so is product a robber took from the host. If a robber takes something from another player, they lose it if they leave before getting it back. Removing the mod loses the current order, your level, your regulars' trust, the rat, the rival, the stash and any party. The rest of your save isn't touched.
 
 ## Install
 
@@ -55,6 +61,8 @@ The first order arrives the day after you load a save with the mod. To test it s
 - **F5** for a two-person job, which you can do alone by pressing **F6** to jump between the clients. **Shift+F5** for one where one of the clients is bad
 - **Ctrl+F5** for a party, starting now at the nearest deal spot. Each guest wants 2 units of something you're carrying, or a jar if you only have jars, so bring 12 baggies or 6 jars, which is enough for the two extra buyers too. Do this one between 4pm and 9pm too
 - **F11** to make a regular the rat, and get a text about it. **Shift+F11** for a fake meetup with the rat, starting now, and **Ctrl+F11** for one with someone innocent. Then **F6** takes you to a place to watch from. Do these between 4pm and 9pm, because of the police curfew
+- **Ctrl+F8** for Rico, selling now at the nearest deal spot, and **Ctrl+Shift+F8** for Rico with a bodyguard
+- **Ctrl+F10** for a gang's stash, there now at the nearest deal spot. **F6** takes you to a place to watch from
 - **F9** to write where you're standing to the log, and **Shift+F9** to go to someone who's hiding
 
 ## Settings
@@ -70,6 +78,7 @@ Saves are in `%USERPROFILE%\AppData\LocalLow\TVGS\Schedule I\Saves`.
 
 ## What changed
 
+- **0.13.0:** two new things to do: scare off Rico, a dealer who's after your regulars, and rob a gang's stash. Calling someone out no longer puts a marker on the map, only the pop-up. If the game loses touch with the host while you hand something over, you get your product back. Many smaller party fixes: guests who get pushed aside walk back, a paused party no longer plays music all night, and no raid before anyone's arrived.
 - **0.12.0:** parties are now real parties: about ten people, music, lights, dancing, hype, a big finish with two extra buyers, and raids where everyone runs. You can now call someone out through a fence or a window. Product a robber took is kept if you save and quit before getting it back. Many smaller fixes to the rat, trust, stakeouts, pausing and pop-ups.
 - **0.11.1:** a test key now replaces the last test instead of doing nothing, and a pop-up says why when it can't. The test party also works if you only carry jars.
 - **0.11.0:** parties, as a first version. Fixed: after loading a save, reply buttons could also show up in the Unknown Number's chat, where they did nothing.
