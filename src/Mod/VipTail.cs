@@ -89,6 +89,7 @@ public sealed class VipTail : NPC
             var place = Hideouts.Find(native, target, 1, rng).FirstOrDefault();
             // Nowhere to come from without being seen, so nobody follows this time.
             if (place.FromClient == 0) { Stop(); return default; }
+            Hideouts.Wake(native);
             native.Movement.Warp(new Vector3(place.X, place.Y, place.Z));
             _tail = new Tail();
             _away = true;

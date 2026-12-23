@@ -67,6 +67,9 @@ public sealed class VipOrdersMod : MelonMod
         Lookouts.Forget();
         Robber.Forget();
         Inventory.Forget();
+        _nudges = new();
+        _levels = new();
+        _pause = new();
         VipTail.Forget();
         _robbedOf = _robbery = null;
         _gettingBack = _toldNoRoom = false;
@@ -103,15 +106,24 @@ public sealed class VipOrdersMod : MelonMod
             _checkButtonsAt = Time.unscaledTime + 10f;
         }
         _link.Tick();
+        if (_pause.Tick(_link.VersionProblem(), Time.unscaledTime))
+        {
+            LoggerInstance.Warning($"Orders are paused. {_link.VersionProblem()}");
+            Notify("Orders paused: you need the same version");
+        }
         if (IsHost) HostTick();
         else GuestTick();
         if (_order is { Stage: Stage.Offered or Stage.Open } order) VipContact.Find(order.Contact)?.ConnectReplies();
         ShowMarker();
         if (_gettingBack) GetBack();
+        if (_levels.Next(_order) is { } level)
+            Notify(level.To > level.From ? $"Level up! You're on level {level.To}" : $"You dropped to level {level.To}");
         if (Settings.Reminders) Remind();
     }
 
-    private readonly Nudges _nudges = new();
+    private Nudges _nudges = new();
+    private LevelNews _levels = new();
+    private Pause _pause = new();
 
     private void Remind()
     {
@@ -157,6 +169,7 @@ public sealed class VipOrdersMod : MelonMod
             if (_answered.Add(text) && Wire.ReadReply(text) is { } reply)
                 AnswerText(_book.Current is { } o ? VipContact.Find(o.Contact) : null, reply.OrderId, reply.Word);
 
+        if (_pause.On) _book.HoldDeadline(now);
         var change = _book.PassTime(now);
         if (change != Change.None)
         {
@@ -312,7 +325,8 @@ public sealed class VipOrdersMod : MelonMod
         if (due != null) _lastClient = due;
         // Officers come once the client is standing there, because their places are measured from the client.
         if (!move.Bring) { MoveLookouts(now, due, due == null ? default : stand!.position); return; }
-        due!.Movement.Warp(stand!.position);
+        Hideouts.Wake(due!.gameObject.GetComponent<Il2CppScheduleOne.NPCs.NPC>());
+        due.Movement.Warp(stand!.position);
         due.Movement.FacePoint(stand.position + stand.forward * 2f);
         LoggerInstance.Msg($"{due.Voice.Name} is waiting at {stand.position:F1}: {spot!.GetDescription()}.");
     }
@@ -321,16 +335,16 @@ public sealed class VipOrdersMod : MelonMod
     private void Publish()
     {
         VipSave.Data = SaveData.From(_book, _lastOrders);
-        _order = _book.Current is { } o ? SharedOrder.From(o, _book.Stage) : null;
+        _order = _book.Current is { } o ? SharedOrder.From(o, _book.Stage, _book.Progress.Level) : null;
         var text = _order == null ? "" : Wire.Write(_order);
         if (_link.InCrew && _link.Order != text) _link.Order = text;
     }
 
     private HandoverResult Answer(HandoverRequest request)
     {
-        if (!AtMeetup())
+        if (_pause.On || !AtMeetup())
         {
-            LoggerInstance.Msg("Handover refused: the client isn't ready at the meetup.");
+            LoggerInstance.Msg("Handover refused: orders are paused, or the client isn't ready at the meetup.");
             return new HandoverResult(request.RequestId, request.Seller, Outcome.Refused, 0, 0);
         }
         var result = _book.HandOver(request, GameFacts.Now, GameFacts.EffectsOf);
@@ -338,7 +352,7 @@ public sealed class VipOrdersMod : MelonMod
         if (result.Outcome == Outcome.Refused) return result;
         var order = _book.Current!;
         VipContact.Find(order.Contact)?.TextEnd(null);
-        if (result.Outcome == Outcome.Paid && order.Contact != Voices.Stranger.Id) _lastOrders[order.Contact] = order.Wanted;
+        if (result.Outcome == Outcome.Paid && !order.AnyTime && order.Contact != Voices.Stranger.Id) _lastOrders[order.Contact] = order.Wanted;
         var seller = GamePlayer.PlayerList.ToArray().FirstOrDefault(p => p != null && p.PlayerCode == result.Seller);
         if (result.Outcome == Outcome.Paid && seller != null && !order.AnyTime && Clients.GetsTail(_rng))
         {
@@ -443,6 +457,12 @@ public sealed class VipOrdersMod : MelonMod
     private void AskToHandOver(VipContact contact)
     {
         if (_waitingFor != null) return;
+        if (_pause.On)
+        {
+            contact.Say("Not now.");
+            Notify("Orders paused: you need the same version");
+            return;
+        }
         if (_order is not { Stage: Stage.Open } order || order.Contact != contact.Voice.Id)
         {
             LoggerInstance.Msg($"{contact.Voice.Name} isn't waiting on anything. Order: {_order?.Stage} from {_order?.Contact}.");
@@ -518,7 +538,7 @@ public sealed class VipOrdersMod : MelonMod
     private void GetBack()
     {
         bool all = Inventory.GiveBack();
-        if (all || !_toldNoRoom) Notify(all ? "You got your product back" : "Make room to get your product back");
+        if (all || !_toldNoRoom) Notify(all ? "You got your product back" : "Make room to get your product back, before you quit");
         _toldNoRoom = !all;
         _gettingBack = !all;
     }

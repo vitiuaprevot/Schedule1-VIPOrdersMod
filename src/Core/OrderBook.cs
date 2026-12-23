@@ -80,6 +80,12 @@ public sealed class OrderBook
         return Change.None;
     }
 
+    /// <summary>While orders are paused, a deadline that comes up moves to the next midnight.</summary>
+    public void HoldDeadline(int now)
+    {
+        if (Stage == Stage.Open && now >= Current!.Deadline) Current = Current with { Deadline = (now / Day + 1) * Day };
+    }
+
     public HandoverResult HandOver(HandoverRequest request, int now, Func<string, IReadOnlyCollection<string>?> effectsOf)
     {
         if (_answered.TryGetValue(request.RequestId, out var earlier)) return earlier;
@@ -93,7 +99,7 @@ public sealed class OrderBook
         }
         else
         {
-            if (order.Kind == Kind.Real) Progress = Progress.Finish();
+            if (order.Kind == Kind.Real && !order.AnyTime) Progress = Progress.Finish();
             End(now);
             var outcome = order.Kind switch { Kind.Sting => Outcome.Busted, Kind.Setup => Outcome.Robbed, _ => Outcome.Paid };
             result = new HandoverResult(request.RequestId, request.Seller, outcome, order.Amount, outcome == Outcome.Paid ? order.Pay : 0);
@@ -151,7 +157,7 @@ public sealed class OrderBook
     // Not turning up only costs something if the client was real.
     private void WalkAway(int now)
     {
-        if (Current!.Kind == Kind.Real) Progress = Progress.Miss();
+        if (Current!.Kind == Kind.Real && !Current.AnyTime) Progress = Progress.Miss();
         End(now);
     }
 
@@ -172,7 +178,7 @@ public sealed class OrderBook
     private void End(int now)
     {
         Stage = Stage.Done;
-        PlanNext(now, _rng.Next(3, 6));
+        if (Current is not { AnyTime: true }) PlanNext(now, _rng.Next(3, 6)); // test orders leave the real ones alone
     }
 
     // Between 9am and 6pm.

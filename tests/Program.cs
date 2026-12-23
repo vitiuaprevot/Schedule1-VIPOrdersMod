@@ -369,6 +369,36 @@ Check("the last day starts at 4pm", nudges.Next(going, 3 * Day + FourPmOfDay - 1
 Check("nothing once it's over", nudges.Next(going with { Stage = Stage.Done }, 3 * Day + 1000, () => true) == Nudge.None && nudges.Next(null, 0, () => true) == Nudge.None);
 Check("a new order gets its own", nudges.Next(going with { Id = "o2" }, Day, () => true) == Nudge.Carrying);
 
+// Levels on screen
+
+var news = new LevelNews();
+var levelTwo = going with { Level = 2 };
+Check("no news about the level you start at", news.Next(null) == null && news.Next(levelTwo) == null);
+Check("says once when it changes", news.Next(levelTwo with { Level = 3 }) == (2, 3) && news.Next(levelTwo with { Level = 3 }) == null && news.Next(null) == null && news.Next(levelTwo) == (3, 2));
+Check("the level survives the trip", Wire.ReadOrder(Wire.Write(levelTwo))?.Level == 2);
+
+// Test orders
+
+var testing = new OrderBook(new Random(1));
+testing.Restore(null, Stage.None, new Progress(2, 1), 9000);
+testing.Offer(Make(anyTime: true)); testing.Accept("o1", 600); testing.HandOver(Ask("r1"), 610, _ => ["calm"]);
+Check("a test order doesn't count towards levels or delay real ones", testing.Stage == Stage.Done && testing.Progress == new Progress(2, 1) && testing.NextOfferAt == 9000);
+testing.Offer(Make("o2", anyTime: true)); testing.Accept("o2", 600);
+Check("nor does missing one", testing.PassTime(20 * Day) == Change.Missed && testing.Progress == new Progress(2, 1));
+
+// Different versions
+
+var waiting = Open();
+int due = waiting.Current!.Deadline;
+waiting.HoldDeadline(due - 1);
+Check("a deadline that isn't up stays put", waiting.Current!.Deadline == due);
+waiting.HoldDeadline(due + 5);
+Check("nobody misses one while orders are paused", waiting.PassTime(due + 5) == Change.None && waiting.Current!.Deadline == due + Day);
+var pause = new Pause();
+Check("a friend gets time to load in", !pause.Tick("blank", 0) && !pause.Tick("blank", 89) && !pause.On);
+Check("then it pauses and says so once", pause.Tick("blank", 90) && pause.On && !pause.Tick("blank", 91) && pause.On);
+Check("and carries on once it's sorted", !pause.Tick(null, 92) && !pause.On && !pause.Tick("blank", 93) && !pause.On);
+
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;
 

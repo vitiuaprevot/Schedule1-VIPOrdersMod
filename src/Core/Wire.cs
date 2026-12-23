@@ -4,9 +4,9 @@ using System.Linq;
 namespace VipOrders.Core;
 
 /// <summary>What everyone may know about the order. Deliberately doesn't say whether the client is a cop.</summary>
-public sealed record SharedOrder(string Id, Stage Stage, string Contact, string[] Wanted, string[] Banned, int Amount, int Pay, string Spot, int Deadline)
+public sealed record SharedOrder(string Id, Stage Stage, string Contact, string[] Wanted, string[] Banned, int Amount, int Pay, string Spot, int Deadline, int Level = 1)
 {
-    public static SharedOrder From(Order o, Stage stage) => new(o.Id, stage, o.Contact, o.Wanted, o.Banned, o.Amount, o.Pay, o.Spot, o.Deadline);
+    public static SharedOrder From(Order o, Stage stage, int level = 1) => new(o.Id, stage, o.Contact, o.Wanted, o.Banned, o.Amount, o.Pay, o.Spot, o.Deadline, level);
 }
 
 /// <summary>The other player's answer to an offer.</summary>
@@ -16,7 +16,7 @@ public sealed record OfferReply(string OrderId, Word Word);
 public static class Wire
 {
     public static string Write(SharedOrder o) =>
-        Join(Text(o.Id), (int)o.Stage, Text(o.Contact), List(o.Wanted), List(o.Banned), o.Amount, o.Pay, Text(o.Spot), o.Deadline);
+        Join(Text(o.Id), (int)o.Stage, Text(o.Contact), List(o.Wanted), List(o.Banned), o.Amount, o.Pay, Text(o.Spot), o.Deadline, o.Level);
     public static string Write(HandoverRequest r) => Join(Text(r.RequestId), Text(r.OrderId), Text(r.Seller), r.Units, List(r.Products));
     public static string Write(HandoverResult r) => Join(Text(r.RequestId), Text(r.Seller), (int)r.Outcome, r.Units, r.Pay);
 
@@ -26,9 +26,9 @@ public static class Wire
         Split(s, 2, out var p) && int.TryParse(p[1], out var word) && Enum.IsDefined(typeof(Word), word) ? new OfferReply(Read(p[0]), (Word)word) : null;
 
     public static SharedOrder? ReadOrder(string? s) =>
-        Split(s, 9, out var p) && int.TryParse(p[1], out var stage) && Enum.IsDefined(typeof(Stage), stage)
-        && int.TryParse(p[5], out var amount) && int.TryParse(p[6], out var pay) && int.TryParse(p[8], out var deadline)
-            ? new SharedOrder(Read(p[0]), (Stage)stage, Read(p[2]), ReadList(p[3]), ReadList(p[4]), amount, pay, Read(p[7]), deadline) : null;
+        Split(s, 10, out var p) && int.TryParse(p[1], out var stage) && Enum.IsDefined(typeof(Stage), stage)
+        && int.TryParse(p[5], out var amount) && int.TryParse(p[6], out var pay) && int.TryParse(p[8], out var deadline) && int.TryParse(p[9], out var level)
+            ? new SharedOrder(Read(p[0]), (Stage)stage, Read(p[2]), ReadList(p[3]), ReadList(p[4]), amount, pay, Read(p[7]), deadline, level) : null;
 
     public static HandoverRequest? ReadRequest(string? s) =>
         Split(s, 5, out var p) && int.TryParse(p[3], out var units)

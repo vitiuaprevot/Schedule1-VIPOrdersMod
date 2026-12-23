@@ -24,3 +24,17 @@ public sealed class Nudges
         return _carrying && !had ? Nudge.Carrying : Nudge.None;
     }
 }
+
+/// <summary>Tells each player when the crew's level changes.</summary>
+public sealed class LevelNews
+{
+    private int? _level;
+
+    public (int From, int To)? Next(SharedOrder? order)
+    {
+        if (order == null) return null;
+        var from = _level;
+        _level = order.Level;
+        return from is { } old && old != order.Level ? (old, order.Level) : null;
+    }
+}

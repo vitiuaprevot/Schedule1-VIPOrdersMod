@@ -23,6 +23,12 @@ internal static class Hideouts
 
     public static void Log(string text) { if (Tell) MelonLogger.Msg(text); }
 
+    /// <summary>Gets someone back on their feet before they're needed again.</summary>
+    public static void Wake(NPC? who)
+    {
+        if (who != null && !who.IsConscious) who.Health.Revive();
+    }
+
     /// <summary>Keeps someone standing at their spot, watching the client, unless they're busy with something else.</summary>
     public static void KeepAt(NPC who, Vector3 spot, Vector3 watch, bool justPlaced)
     {

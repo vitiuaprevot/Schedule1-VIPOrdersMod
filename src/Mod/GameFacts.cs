@@ -93,18 +93,26 @@ internal sealed class GameFacts : IKitchen
     /// <summary>The id of a deal location in an unlocked area: random, or the one nearest to a point.</summary>
     public static string? PickSpot(System.Random rng, Vector3? near = null)
     {
-        var spots = Spots(true).ToList();
+        var spots = Quiet(Spots(true));
         if (spots.Count == 0) return null;
         return (near is { } point
             ? spots.OrderBy(s => Vector3.Distance(s.CustomerStandPoint.position, point)).First()
             : spots[rng.Next(spots.Count)]).StaticGUID;
     }
 
+    // Somewhere no ordinary customer is due, if there is one, so two people don't stand on the same spot.
+    private static List<DeliveryLocation> Quiet(IEnumerable<DeliveryLocation> spots)
+    {
+        var all = spots.ToList();
+        var quiet = all.Where(s => s.ScheduledContracts == null || s.ScheduledContracts.Count == 0).ToList();
+        return quiet.Count > 0 ? quiet : all;
+    }
+
     /// <summary>Another deal location, one of the five nearest to this one.</summary>
     public static string? PickNext(System.Random rng, string from)
     {
         if (Spot(from) is not { } start) return null;
-        var near = Spots(true).Where(s => s.StaticGUID != from)
+        var near = Quiet(Spots(true).Where(s => s.StaticGUID != from))
             .OrderBy(s => Vector3.Distance(s.CustomerStandPoint.position, start.CustomerStandPoint.position)).Take(5).ToList();
         return near.Count == 0 ? null : near[rng.Next(near.Count)].StaticGUID;
     }
