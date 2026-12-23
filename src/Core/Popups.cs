@@ -17,6 +17,10 @@ public static class Popups
     public static (string Title, string Text) LastDay(string name) => (name, "Meet me by midnight");
     public static (string Title, string Text) Level(int from, int to) => (Mod, to > from ? $"Up to level {to}" : $"Down to level {to}");
 
+    public static readonly (string Title, string Text) Stakeout = ("Fake meetup is set", "Watch from a distance");
+    public static (string Title, string Text) InPlace(string name) => ("Stakeout", $"{name} is there");
+    public static (string Title, string Text) CaughtRat(string name) => (Mod, $"{name} is the rat!");
+
     private const float NearClient = 60f;
     private static readonly string[] Ways = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
 

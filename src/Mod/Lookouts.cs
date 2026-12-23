@@ -23,6 +23,8 @@ internal static class Lookouts
     /// <summary>For the test key: one of the hidden officers.</summary>
     public static Transform? Body => Hidden.Count > 0 && Hidden[0].Officer != null ? Hidden[0].Officer.transform : null;
 
+    public static bool IsHiding(Vector3 point) => Hidden.Any(h => h.Officer != null && Vector3.Distance(h.Officer.transform.position, point) < 6f);
+
     /// <summary>Puts one or two officers near the client and says how many. None if there's no officer or nowhere to stand.</summary>
     public static int Hide(VipContact client, Vector3 stand, System.Random rng)
     {

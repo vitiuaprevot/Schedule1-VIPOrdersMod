@@ -14,11 +14,11 @@ public sealed record Drop(string Contact, string Spot, Kind Kind);
 /// <summary>
 /// Times are total in-game minutes. Deadline is 0 until accepted. AnyTime is for test orders. Odd: the text sounds off. MovesTo: the client will change the place to this.
 /// With a Partner it's a two-person job, and Amount and Pay are for each client. Once one of them is done, it goes on as an ordinary order for the other.
-/// BonusUntil: hand over by then for the bonus. HalfPaid: the client who's gone paid up. Haggled: the crew already asked for more.
+/// BonusUntil: hand over by then for the bonus. HalfPaid: the client who's gone paid up. Haggled: the crew already asked for more. Trapped: the client who's gone was a bad one.
 /// </summary>
 public sealed record Order(string Id, string Contact, string[] Wanted, string[] Banned, int Amount, int Pay, int Days,
     string Spot, Kind Kind, int OfferedAt, int Deadline, bool AnyTime, bool Odd = false, string? MovesTo = null, bool Asked = false,
-    Drop? Partner = null, int BonusUntil = 0, bool HalfPaid = false, bool Haggled = false)
+    Drop? Partner = null, int BonusUntil = 0, bool HalfPaid = false, bool Haggled = false, bool Trapped = false)
 {
     /// <summary>Whether this client is part of the order.</summary>
     public bool Has(string contact) => contact == Contact || contact == Partner?.Contact;
@@ -39,7 +39,7 @@ public sealed record HandoverRequest(string RequestId, string OrderId, string Se
 public sealed record HandoverResult(string RequestId, string Seller, Outcome Outcome, int Units, int Pay);
 
 /// <summary>What a player can answer by text.</summary>
-public enum Word { Pass, Accept, Ask, CallOff, More }
+public enum Word { Pass, Accept, Ask, CallOff, More, Bait, Turn, CutOff }
 
 /// <summary>What a tapped reply did.</summary>
 public enum Answered { Ignored, Accepted, Passed, TooLate, Asked, CalledOff, Raised, Firm, Walked }
@@ -75,7 +75,8 @@ public sealed class OrderBook
     public bool Accept(string orderId, int now)
     {
         if (!IsOffered(orderId) || now >= Current!.OfferedAt + OfferLasts) return false;
-        Current = Current with { Deadline = (now / Day + Current.Days + 1) * Day };
+        // A rush order's text says "midnight tomorrow", so that counts from when it was sent.
+        Current = Current with { Deadline = ((Current.Days == 1 ? Current.OfferedAt : now) / Day + Current.Days + 1) * Day };
         Stage = Stage.Open;
         return true;
     }
@@ -95,7 +96,7 @@ public sealed class OrderBook
             End(now);
             return Change.Expired;
         }
-        if (Stage == Stage.Open && now >= Current!.Deadline)
+        if (Stage == Stage.Open && now >= Current!.Deadline && now > Current.BonusUntil)
         {
             WalkAway(now);
             return Change.Missed;
@@ -128,7 +129,7 @@ public sealed class OrderBook
             // Half of the whole job's price, so as much as one client pays.
             int bonus = now <= order.BonusUntil ? order.Pay : 0;
             result = new HandoverResult(request.RequestId, request.Seller, outcome, order.Amount, paid ? order.Pay + bonus : 0);
-            if (order.Partner != null) Current = order.Without(request.Contact) with { HalfPaid = paid, BonusUntil = paid ? now + BonusLasts : 0 };
+            if (order.Partner != null) Current = order.Without(request.Contact) with { HalfPaid = paid, BonusUntil = paid ? now + BonusLasts : 0, Trapped = !paid };
             else
             {
                 if ((paid || order.HalfPaid) && !order.AnyTime) Progress = Progress.Finish();
@@ -144,7 +145,7 @@ public sealed class OrderBook
         effects != null && wanted.All(effects.Contains) && !banned.Any(effects.Contains);
 
     public static bool MeetingNow(Order order, int now) =>
-        now < order.Deadline && (order.AnyTime || now % Day >= MeetingStarts);
+        now <= order.BonusUntil || now < order.Deadline && (order.AnyTime || now % Day >= MeetingStarts);
 
     /// <summary>Changes the meetup to the place it was always going to move to. False if it isn't moving.</summary>
     public bool MoveSpot()
@@ -170,8 +171,12 @@ public sealed class OrderBook
     public bool GiveUp(int now)
     {
         if (Stage != Stage.Open) return false;
-        if (Current is { Partner: not null } job && job.Trap() is { } trap) Current = job.Without(trap.Contact);
-        else End(now);
+        if (Current is { Partner: not null } job && job.Trap() is { } trap) Current = job.Without(trap.Contact) with { Trapped = true };
+        else
+        {
+            if (Current!.HalfPaid && !Current.AnyTime) Progress = Progress.Finish();
+            End(now);
+        }
         return true;
     }
 
@@ -189,7 +194,7 @@ public sealed class OrderBook
     // Not turning up only costs something if everyone was real and nobody's been served.
     private void WalkAway(int now)
     {
-        if (Current!.Trap() == null && !Current.HalfPaid && !Current.AnyTime) Progress = Progress.Miss();
+        if (Current!.Trap() == null && !Current.Trapped && !Current.HalfPaid && !Current.AnyTime) Progress = Progress.Miss();
         End(now);
     }
 
@@ -223,6 +228,7 @@ public sealed class OrderBook
     /// </summary>
     public Answered Reply(string orderId, Word word, int now)
     {
+        if (word is Word.Bait or Word.Turn or Word.CutOff) return Answered.Ignored; // about the rat, not the order
         if (Current?.Id == orderId)
         {
             if (word == Word.CallOff)

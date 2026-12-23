@@ -573,6 +573,104 @@ Check("and ends at midnight tomorrow", rushed.Current!.Deadline == 2 * Day);
 Check("the text says so", everyone.All(v => EveryOffer(big with { Contact = v.Id, Days = 1 }).All(t => Has(t, "1 day", "midnight tomorrow") && !t.Contains("1 days"))) && EveryOffer(big).All(t => !t.Contains("tomorrow")));
 Check("about 1 in 6 from level 2", Enumerable.Range(0, 6000).Count(i => Clients.IsRush(rngFor(i), 2)) is > 800 and < 1200 && Enumerable.Range(0, 100).All(i => !Clients.IsRush(rngFor(i), 1)));
 
+// jobs with a bad half, and midnight
+var bustedHalf = Job(partner: Kind.Sting); Give(bustedHalf, To("x", "vip_june")); bustedHalf.Reply("o1", Word.CallOff, FourPm + 60);
+Check("after a bust, calling off the other half is free", bustedHalf.Progress == new Progress(3, 0) && bustedHalf.Current!.Trapped);
+var bustedLate = Job(partner: Kind.Sting); Give(bustedLate, To("x", "vip_june")); bustedLate.PassTime(9 * Day);
+Check("so is running out of time", bustedLate.Progress == new Progress(3, 0));
+var beatenHalf = Job(partner: Kind.Setup); beatenHalf.GiveUp(FourPm); beatenHalf.Reply("o1", Word.CallOff, FourPm + 60);
+Check("and after beating the robber", beatenHalf.Progress == new Progress(3, 0) && beatenHalf.Current!.Trapped);
+var paidThenBeaten = Job(partner: Kind.Setup); Give(paidThenBeaten, To("x", "vip_dez")); paidThenBeaten.GiveUp(FourPm + 5);
+Check("getting paid and then beating the robber counts", paidThenBeaten.Progress == new Progress(3, 1));
+var overMidnight = Job(); Give(overMidnight, To("x", "vip_dez"), 1430);
+Check("the 30 minutes carry on past midnight", Give(overMidnight, To("y", "vip_june"), 1450) is { Outcome: Outcome.Paid } mid && mid.Pay == 2 * overMidnight.Current!.Pay);
+var lastNight = Job(); int lastMinute = lastNight.Current!.Deadline - 10; Give(lastNight, To("x", "vip_dez"), lastMinute);
+Check("even on the last day", lastNight.PassTime(lastMinute + 20) == Change.None && Give(lastNight, To("y", "vip_june"), lastMinute + 20).Outcome == Outcome.Paid);
+var lateYes = new OrderBook(new Random(1)); lateYes.Offer(Make(at: 17 * 60) with { Days = 1 }); lateYes.Accept("o1", Day + 60);
+Check("a rush order accepted after midnight still ends when the text said", lateYes.Current!.Deadline == 2 * Day);
+Check("nobody says to take your time in a rush", everyone.All(v => new[] { false, true }.All(odd => EveryOffer(big with { Contact = v.Id, Days = 1, Odd = odd }).All(t => !t.Contains("rush,", StringComparison.OrdinalIgnoreCase) && !t.Contains("your time")))));
+
+// the rat
+string[] trio = ["vip_dez", "vip_june", "vip_priya"];
+Rat WithRat(string who = "vip_dez", bool suspected = true, int calm = 0, string? agent = null) => new(new RatState { Who = who, Suspected = suspected, Calm = calm, Agent = agent });
+Check("no rat until two regulars have bought something", Enumerable.Range(0, 200).All(i => { var r = new Rat(); r.MaybeStart(new Random(i), 0, ["vip_dez"]); return r.Who == null; }));
+Check("then there may be one, any of them", Enumerable.Range(0, 200).Select(i => { var r = new Rat(); r.MaybeStart(new Random(i), 0, trio); return r.Who; }).Distinct().Count() == 4);
+var steady = WithRat(); steady.MaybeStart(new Random(1), 0, ["vip_june", "vip_priya"]);
+Check("only one at a time", steady.Who == "vip_dez");
+
+Check("a rat means more cops, a deal with them fewer", WithRat().Cops > 1 && new Rat().Cops == 1 && new Rat(new RatState { Calm = 2 }).Cops < 1);
+double Stings(double cops) => Enumerable.Range(0, 4000).Count(i => Clients.Roll(new Random(i), new History(5, false), true, cops) == Kind.Sting) / 40.0;
+Check("and that changes the orders", Stings(WithRat().Cops) > Stings(1) * 1.3 && Stings(0.25) < Stings(1) * 0.4);
+Check("robbers don't care", Enumerable.Range(0, 4000).Count(i => Clients.Roll(new Random(i), new History(5, false), true, 0.25) == Kind.Setup) is > 450 and < 700);
+Check("never so many cops that nobody's real", Enumerable.Range(0, 4000).Count(i => Clients.Roll(new Random(i), new History(5, false, 3), true, 1.5) == Kind.Real) > 600);
+Check("half the deals with the rat get you followed", Share(() => WithRat().GetsTail(rng, "vip_dez")) is > 45 and < 55 && Share(() => WithRat().GetsTail(rng, "vip_june")) is > 12 and < 22);
+
+var quiet = WithRat(suspected: false);
+Check("nobody says anything at first", quiet.Gossip(rng, trio, false) == null && !quiet.Suspected);
+quiet.Ordered(); quiet.Ordered();
+Check("after two orders somebody does", quiet.Gossip(rng, trio, false) != null && quiet.Suspected && quiet.Gossip(rng, trio, false) == null);
+Check("and after any trouble", WithRat(suspected: false).Gossip(rng, trio, true) != null && WithRat().Gossip(rng, trio, true) != null);
+Check("but not when there's no rat", new Rat().Gossip(rng, trio, true) == null);
+var said = Enumerable.Range(0, 3000).Select(i => WithRat().Gossip(new Random(i), trio, true)!.Value).ToList();
+Check("the rat blames somebody else", said.Where(g => g.Teller == "vip_dez").ToList() is { Count: > 500 } lies && lies.All(g => g.Suspect is "vip_june" or "vip_priya"));
+Check("the others are right more often than not", said.Where(g => g.Teller != "vip_dez").ToList() is var honest && honest.Count(g => g.Suspect == "vip_dez") * 100.0 / honest.Count is > 55 and < 65);
+Check("nobody names themselves", said.All(g => g.Teller != g.Suspect));
+Check("two regulars are enough", Enumerable.Range(0, 100).All(i => WithRat().Gossip(new Random(i), ["vip_dez", "vip_june"], true) is { } g && g.Teller != g.Suspect));
+
+Check("no bait before anyone suspects anything", !WithRat(suspected: false).CanBait("vip_dez", trio) && !WithRat().CanBait("vip_otis", trio) && WithRat().CanBait("vip_june", trio));
+var trapSet = WithRat();
+Check("bait before 5pm is for tonight", trapSet.SetBait("vip_dez", "docks", 2 * Day + 16 * 60 + 59, trio) && trapSet.Bait is { From: 2 * Day + 18 * 60, Until: 2 * Day + 21 * 60 });
+Check("one at a time", !trapSet.CanBait("vip_june", trio) && !trapSet.SetBait("vip_june", "docks", 2 * Day, trio));
+var nextDay = WithRat(); nextDay.SetBait("vip_june", "docks", 2 * Day + 19 * 60, trio);
+Check("later is for tomorrow", nextDay.Bait is { From: 3 * Day + 18 * 60 });
+Check("they're only there in between", !trapSet.Waiting(2 * Day + 18 * 60 - 1) && trapSet.Waiting(2 * Day + 18 * 60) && trapSet.Waiting(2 * Day + 21 * 60 - 1) && !trapSet.Waiting(2 * Day + 21 * 60));
+Check("police come only for the rat", trapSet.PoliceCome && !nextDay.PoliceCome);
+Check("a quiet night ends once", nextDay.PassTime(3 * Day + 21 * 60 - 1) == null && nextDay.PassTime(9 * Day) is { Contact: "vip_june" } && nextDay.PassTime(9 * Day) == null && nextDay.Bait == null);
+Check("then you can try again", nextDay.CanBait("vip_dez", trio));
+var clean = WithRat(); clean.SetBait("vip_june", "docks", 0, trio);
+Check("an officer walking past proves nothing about the others", !clean.Catch(20 * 60) && !clean.Caught);
+Check("nor before they're there", !trapSet.Catch(2 * Day + 17 * 60));
+Check("a hidden one does", trapSet.Catch(2 * Day + 20 * 60) && trapSet.Caught && trapSet.Bait == null && !trapSet.Catch(2 * Day + 20 * 60));
+Check("once caught there's nobody left to bait", !trapSet.CanBait("vip_june", trio) && trapSet.Gossip(rng, trio, true) == null);
+Check("and they don't order", trapSet.Away(3 * Day).SequenceEqual(["vip_dez"]));
+var dropped = WithRat(); dropped.SetBait("vip_dez", "docks", 0, trio); dropped.DropBait();
+Check("a wasted night can be tried again", dropped.Bait == null && dropped.CanBait("vip_dez", trio));
+
+RatState Saved(Rat r) => System.Text.Json.JsonSerializer.Deserialize<RatState>(System.Text.Json.JsonSerializer.Serialize(r.State))!;
+var agent2 = new Rat(Saved(trapSet));
+Check("only a caught rat can be dealt with", WithRat().Decide(Word.Turn, 0) == null && new Rat().Decide(Word.CutOff, 0) == null);
+Check("they can work for you", agent2.Decide(Word.Turn, 3 * Day) == "vip_dez" && agent2.Who == null && agent2.Cops < 1 && !agent2.Away(3 * Day).Any() && agent2.Decide(Word.Turn, 3 * Day) == null);
+for (int i = 0; i < 5; i++) agent2.Ordered();
+Check("for six orders", agent2.Cops < 1);
+agent2.Ordered();
+Check("and no longer", agent2.Cops == 1);
+agent2.MaybeStart(new Random(1), 13 * Day - 1, trio);
+Check("it stays quiet for ten days", agent2.Who == null);
+Check("then it's often them again", Enumerable.Range(0, 1000).Select(i => { var r = new Rat(Saved(agent2)); r.MaybeStart(new Random(i), 13 * Day, trio); return r.Who; }).Where(w => w != null).ToList() is var again && again.Count(w => w == "vip_dez") * 100.0 / again.Count is > 55 and < 78);
+var cut = new Rat(Saved(trapSet));
+Check("or you can cut them off", cut.Decide(Word.CutOff, 3 * Day) == "vip_dez" && cut.Away(17 * Day - 1).SequenceEqual(["vip_dez"]) && !cut.Away(17 * Day).Any());
+for (int i = 0; i < 3; i++) cut.Ordered();
+Check("which only helps for three orders", cut.Cops == 1);
+Check("someone who's gone doesn't talk", Enumerable.Range(0, 200).All(i => { var r = new Rat(Saved(cut)); r.MaybeStart(new Random(i), 14 * Day, trio); return r.Who != "vip_dez"; }));
+Check("people who are away don't order", Enumerable.Range(0, 300).All(i => Voices.Pick(new Random(i), null, ["vip_dez"]).Id != "vip_dez" && Voices.Partner(new Random(i), "vip_june", ["vip_dez"]).Id != "vip_dez"));
+Check("even if that's everybody", Voices.Pick(new Random(1), null, Voices.Regulars.Select(v => v.Id).ToArray()) == Voices.Stranger);
+
+Check("an older or broken save has no rat", new Rat(System.Text.Json.JsonSerializer.Deserialize<SaveData>("{}")!.Rat).Who == null && new Rat(new RatState { Who = "nobody", Caught = true, Gone = null!, Bait = new Bait("x", null!, null!, 0, 9) }) is { Who: null, Caught: false, Bait: null });
+Check("the save keeps it", SaveData.From(new OrderBook(new Random(1)), new(), null, WithRat()).Rat is { Who: "vip_dez", Suspected: true });
+
+var sheet = new Stakeout("b1", "vip_dez", "do|cks", 100, 200, "vip_june");
+Check("the other player hears about the bait", Wire.ReadStakeout(Wire.Write(sheet)) == sheet && Wire.ReadStakeout("") == null && Wire.ReadStakeout("a|b") == null);
+Check("but not who it is until they're caught", Wire.Write(Stakeout.Of(WithRat())) == Wire.Write(Stakeout.Of(WithRat("vip_june"))) && Stakeout.Of(trapSet).Caught == "vip_dez");
+Check("the order book ignores replies about the rat", new[] { Word.Bait, Word.Turn, Word.CutOff }.All(w => Offered().Reply(offerId, w, soon) == Answered.Ignored && new OrderBook(new Random(1)).Reply("x", w, 0) == Answered.Ignored));
+
+Check("everyone has something to say about it", everyone.Where(v => v != Voices.Stranger).All(v => new[] { Voices.Comes(v.Id, true, "The Docks"), Voices.Comes(v.Id, false, "The Docks"), Voices.Cornered(v.Id), Voices.Decided(v.Id, Word.Turn), Voices.Decided(v.Id, Word.CutOff), Voices.CantCome(v.Id), Voices.SawYou(v.Id) }.All(t => t.Length > 8 && (v.Name != "Marlow" || t == t.ToLowerInvariant()))));
+Check("they say when and where", everyone.Where(v => v != Voices.Stranger).All(v => Has(Voices.Comes(v.Id, true, "The Docks"), "tonight", "docks", "6") && Has(Voices.Comes(v.Id, false, "The Docks"), "tomorrow", "docks", "6")));
+Check("the marker says who and when", Voices.BaitMarker(new("b", "vip_dez", "s", 3 * Day + 20 * 60, 0, "")).Contains("Dez, 8pm") && Voices.BaitMarker(new("b", "vip_dez", "s", 5, 0, "")).Contains("12am"));
+var cutTrust = new Trust(new Dictionary<string, int> { ["vip_dez"] = 5 }); cutTrust.Forget("vip_dez");
+Check("cutting someone off ends the trust", cutTrust.Pay("vip_dez", 500) == 500);
+Check("gossip names the suspect", everyone.Where(v => v != Voices.Stranger).All(v => Enumerable.Range(0, 20).All(i => Has(Voices.Gossip(v.Id, "vip_otis", new Random(i)), "otis"))));
+Check("rat pop-ups fit", new[] { Popups.Stakeout, Popups.InPlace("Marlow"), Popups.CaughtRat("Marlow") }.All(p => p.Text.Length <= 22 && p.Title.Length <= 22));
+
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;
 

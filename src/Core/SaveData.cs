@@ -23,7 +23,9 @@ public sealed class SaveData
     /// <summary>How many good deals each regular has had, see <see cref="Core.Trust"/>.</summary>
     public Dictionary<string, int> Trust { get; set; } = new();
 
-    public static SaveData From(OrderBook book, Dictionary<string, string[]> lastOrders, Trust? trust = null) => new()
+    public RatState? Rat { get; set; }
+
+    public static SaveData From(OrderBook book, Dictionary<string, string[]> lastOrders, Trust? trust = null, Rat? rat = null) => new()
     {
         Order = book.Current,
         Stage = book.Stage,
@@ -34,7 +36,8 @@ public sealed class SaveData
         LastBad = book.History.LastBad,
         Watched = book.History.Watched,
         LastOrders = new Dictionary<string, string[]>(lastOrders),
-        Trust = trust?.Deals ?? new()
+        Trust = trust?.Deals ?? new(),
+        Rat = rat?.State
     };
 
     public void ApplyTo(OrderBook book)

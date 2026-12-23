@@ -15,11 +15,12 @@ namespace VipOrders;
 /// <summary>Someone who texts orders and waits at the meetup. The host's game controls them.</summary>
 public abstract class VipContact : NPC
 {
-    private const string Talk = "vip_orders_talk";
+    private const string Talk = "vip_orders_talk", Idle = "vip_orders_idle";
 
     private static readonly Dictionary<string, Word> Buttons = new()
     {
-        ["VIP_ACCEPT"] = Word.Accept, ["VIP_PASS"] = Word.Pass, ["VIP_ASK"] = Word.Ask, ["VIP_CALL_OFF"] = Word.CallOff, ["VIP_MORE"] = Word.More
+        ["VIP_ACCEPT"] = Word.Accept, ["VIP_PASS"] = Word.Pass, ["VIP_ASK"] = Word.Ask, ["VIP_CALL_OFF"] = Word.CallOff, ["VIP_MORE"] = Word.More,
+        ["VIP_BAIT"] = Word.Bait, ["VIP_TURN"] = Word.Turn, ["VIP_CUT_OFF"] = Word.CutOff
     };
 
     internal static event Action<VipContact>? HandoverChosen;
@@ -69,7 +70,25 @@ public abstract class VipContact : NPC
                 .Add("VIP_HAND_OVER", "Here's your order.")
                 .Add("VIP_LEAVE", "Not yet.")));
         Dialogue.OnChoiceSelected("VIP_HAND_OVER", () => HandoverChosen?.Invoke(this));
-        Dialogue.UseContainerOnInteract(Talk);
+        Dialogue.BuildAndRegisterContainer(Idle, c => c.AddNode("ENTRY", "I'm not waiting on anything.", choices => choices.Add("VIP_LEAVE", "Never mind.")));
+        Dialogue.UseContainerOnInteract(Idle);
+        _waiting = false;
+    }
+
+    private bool _waiting;
+
+    /// <summary>Whether they ask for an order when a player talks to them.</summary>
+    internal void SetTalk(bool waiting)
+    {
+        if (_waiting == waiting || Dialogue.IsDialogueInProgress) return;
+        if (Dialogue.UseContainerOnInteract(waiting ? Talk : Idle)) _waiting = waiting;
+    }
+
+    /// <param name="fate">For a caught rat. Otherwise it's for setting up a fake meetup.</param>
+    internal void ShowRatButtons(bool fate)
+    {
+        var replies = fate ? new[] { Button(Word.Turn, "You work for me now"), Button(Word.CutOff, "We're done") } : new[] { Button(Word.Bait, "Got something big. Meet me?") };
+        if (!Show(replies)) Text("Hey, it's " + Voice.Name + ".", () => true, replies);
     }
 
     // Reply buttons come back from the save without knowing what they do.

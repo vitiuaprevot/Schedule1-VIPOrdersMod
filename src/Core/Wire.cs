@@ -27,6 +27,12 @@ public static class Wire
     public static string Write(HandoverRequest r) => Join(Text(r.RequestId), Text(r.OrderId), Text(r.Seller), r.Units, List(r.Products), Text(r.Contact));
     public static string Write(HandoverResult r) => Join(Text(r.RequestId), Text(r.Seller), (int)r.Outcome, r.Units, r.Pay);
 
+    public static string Write(Stakeout s) => Join(Text(s.Id), Text(s.Contact), Text(s.Spot), s.From, s.Until, Text(s.Caught));
+
+    public static Stakeout? ReadStakeout(string? s) =>
+        Split(s, 6, out var p) && int.TryParse(p[3], out var from) && int.TryParse(p[4], out var until)
+            ? new Stakeout(Read(p[0]), Read(p[1]), Read(p[2]), from, until, Read(p[5])) : null;
+
     public static string Write(OfferReply r) => Join(Text(r.OrderId), (int)r.Word);
 
     // In centimetres, because decimals are written differently in some languages.

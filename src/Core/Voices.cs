@@ -60,7 +60,7 @@ public static class Voices
             "It was {last}, and it was lovely, thank you.", "I'm sorry, I really don't recall."),
         new Voice("vip_otis", "Otis",
             new[] { "Otis here! After {amount} units, {wants}{but}. ${pay} for you, {days} to do it. My doctor said get more greens, so I'm paying in them.",
-                "It's Otis! {amount} units, {wants}{but}. ${pay}, {days}. Don't rush, I'm at the age where waiting counts as a hobby." },
+                "It's Otis! {amount} units, {wants}{but}. ${pay}, {days}. I'd come to you, but my knees have other plans." },
             new[] { "This is Otis. I want {amount} units, {wants}{but}. The price is ${pay}. The deadline is {days}." },
             ", and no {banned}",
             "I'll be here: {place}. 4pm to midnight. I'll be the one laughing at my own jokes.",
@@ -69,7 +69,7 @@ public static class Voices
         new Voice("vip_june", "June",
             new[] { "{amount} units. {wants}{but}. ${pay}. {days}. Yes or pass.",
                 "June. {amount} units, {wants}{but}. ${pay}. {days}." },
-            new[] { "Heyyy it's June!! Could I get {amount} units, {wants}{but}? I'll give you ${pay}! You have {days}, take your time!" },
+            new[] { "Heyyy it's June!! Could I get {amount} units, {wants}{but}? I'll give you ${pay}! You have {days}, okay?!" },
             ". No {banned}",
             "{place}. 4pm to midnight. Don't be late.",
             "Good. We're done here.", "You missed it. That's noted.", "{last}.", "Irrelevant.")
@@ -80,17 +80,21 @@ public static class Voices
     public static bool IsClient(string id) => id == Stranger.Id || Regulars.Any(v => v.Id == id);
 
     /// <summary>Who else is in on a job.</summary>
-    public static Voice Partner(Random rng, string lead)
+    /// <param name="away">Regulars who aren't buying now.</param>
+    public static Voice Partner(Random rng, string lead, IReadOnlyCollection<string>? away = null)
     {
-        var free = Regulars.Append(Stranger).Where(v => v.Id != lead).ToList();
+        var free = Regulars.Append(Stranger).Where(v => v.Id != lead && away?.Contains(v.Id) != true).ToList();
+        if (free.Count == 0) return Stranger;
         return free[rng.Next(free.Count)];
     }
 
     /// <summary>A regular half the time, but never the one who ordered last.</summary>
-    public static Voice Pick(Random rng, string? lastRegular)
+    /// <param name="away">Regulars who aren't buying now.</param>
+    public static Voice Pick(Random rng, string? lastRegular, IReadOnlyCollection<string>? away = null)
     {
         if (rng.Next(2) == 0) return Stranger;
-        var free = Regulars.Where(v => v.Id != lastRegular).ToList();
+        var free = Regulars.Where(v => v.Id != lastRegular && away?.Contains(v.Id) != true).ToList();
+        if (free.Count == 0) return Stranger;
         return free[rng.Next(free.Count)];
     }
 
@@ -151,6 +155,54 @@ public static class Voices
 
     /// <summary>From a regular who trusts the crew, about somebody else's order.</summary>
     public static string Warning(string id, Random rng) => Styled(Get(id), Warnings[rng.Next(Warnings.Length)]);
+
+    // About a fake meetup. {when} and {place} are filled in. Stood up is the same as missing an order.
+    private sealed record Shady(string Comes, string CantCome, string SawYou, string Cornered, string Turned, string CutOff);
+
+    private static readonly Dictionary<string, Shady> Shadies = new()
+    {
+        [Marlow] = new("ooh ok. {when} at 6 then. {place}", "cant make it after all man, some other time", "oh hey there u are. wait thats it? i came out here for this?",
+            "ok ok u got me. they said id go away for years man. what now", "ok. ill tell them whatever u want. pls dont tell anyone", "yeah. fair. bye man"),
+        ["vip_dez"] = new("Yo, big? I'm there. {when}, 6pm. {place}.", "Yo, can't make it. Another time.", "Yo, there you are! So where's the big thing? ...Nothing? Man.",
+            "Yo. Okay. You saw them. They had me on a charge, what was I gonna do? So what now?", "Yo, deal. They'll hear what you want them to hear.", "Yo... yeah. I'd do the same."),
+        ["vip_priya"] = new("Oh, how exciting! I'll be there {when} at 6pm: {place}.", "I'm so sorry, I can't make it after all.", "Oh, there you are! Is that really all? I came all this way.",
+            "Please, let me explain. They came to my work. I didn't know what to do. What happens now?", "Thank you. I'll tell them anything you like, I promise.", "I understand. I'm truly sorry."),
+        ["vip_otis"] = new("At my age, big news is usually medical. {when}, 6pm, {place}. I'll be there.", "Can't make it. My back has called a strike.", "There you are! That's it? I put on clean socks for this.",
+            "Well. That's the worst surprise party I ever hosted. They leaned on me, and I lean easily. What now?", "A double agent, at my age! I'll need a hat.", "That's fair. You were the best part of my week."),
+        ["vip_june"] = new("Fine. {when}, 6pm. {place}.", "Not coming. Something came up.", "That's it? Don't waste my time.",
+            "So you know. It was me or you, and I picked me. What do you want?", "Fine. I'll feed them whatever you say.", "Understood.")
+    };
+
+    /// <summary>A regular agrees to a fake meetup.</summary>
+    public static string Comes(string id, bool tonight, string place)
+    {
+        var text = Shadies[id].Comes.Replace("{when}", tonight ? "tonight" : "tomorrow").Replace("{place}", place);
+        for (int i = 0; i < text.Length; i++) // {when} can start a sentence
+            if (char.IsLetter(text[i]) && (i == 0 || i > 1 && ".!?".Contains(text[i - 2]) && text[i - 1] == ' ')) text = text[..i] + char.ToUpperInvariant(text[i]) + text[(i + 1)..];
+        return Styled(Get(id), text);
+    }
+
+    /// <summary>When the police had nowhere to hide.</summary>
+    public static string CantCome(string id) => Shadies[id].CantCome;
+
+    /// <summary>When a player came too close.</summary>
+    public static string SawYou(string id) => Shadies[id].SawYou;
+
+    public static string Cornered(string id) => Shadies[id].Cornered;
+
+    public static string Decided(string id, Word word) => word == Word.Turn ? Shadies[id].Turned : Shadies[id].CutOff;
+
+    private static readonly string[] Rumours =
+    {
+        "Somebody you deal with is talking to the cops. If I were you I'd watch {who}. Set up a fake meeting and see who else comes.",
+        "The cops know too much about you. My money's on {who}. Ask them to meet you, stay out of sight, and look for cops.",
+        "You've got a rat. I don't trust {who}. Get them somewhere with a made-up story and see if police turn up."
+    };
+
+    /// <summary>The label on a fake meetup's map marker.</summary>
+    public static string BaitMarker(Stakeout s) => $"Fake meetup: {Get(s.Contact).Name}, {(s.From % OrderBook.Day / 60 + 11) % 12 + 1}{(s.From % OrderBook.Day < 720 ? "am" : "pm")}. Keep your distance";
+
+    public static string Gossip(string teller, string suspect, Random rng) => Styled(Get(teller), Rumours[rng.Next(Rumours.Length)].Replace("{who}", Get(suspect).Name));
 
     private static string Friend(string id) => id == Stranger.Id ? "a friend of mine" : Get(id).Name;
 

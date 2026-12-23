@@ -26,6 +26,9 @@ public sealed class Trust
 
     public void LetDown(string id) => _deals[id] = Math.Max(0, Count(id) - 2);
 
+    /// <summary>For someone the crew cut off.</summary>
+    public void Forget(string id) => _deals.Remove(id);
+
     public int Pay(string id, int pay) => (int)Math.Round(pay * (100 + Percent(id)) / 1000.0) * 10;
 
     public bool IsFriend(string id) => Count(id) >= Friend;

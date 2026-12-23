@@ -4,7 +4,7 @@ A mod for [Schedule I](https://store.steampowered.com/app/3164500/Schedule_I/) w
 
 This is an unofficial fan-made mod. It isn't made or supported by the game's developer.
 
-**Status: 0.9.5 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers, tails and two-person jobs are in. It's been tested in the game by one player. Co-op hasn't been tried yet, so back up your saves first.
+**Status: 0.10.0 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers, tails, two-person jobs and the rat are in. It's been tested in the game with one player. Co-op hasn't been tried with two real players yet, so back up your saves first. **Co-op didn't work in any version before 0.10.0,** so everyone needs this one.
 
 ## How it works
 
@@ -21,6 +21,9 @@ This is an unofficial fan-made mod. It isn't made or supported by the game's dev
 - **Spotted someone?** Look at them and press **G**. You both get a pop-up with how far and which way they are from the client, and a marker on the map for two minutes. It works on anyone, so you still have to decide if they're trouble.
 - **Or a robber:** about 1 in 10 clients has someone out of uniform waiting nearby. Hand it over and they attack. Knock them out within 90 seconds and you get your product back, but they get away if you run too far, get arrested or go down. Knock them out first and the client leaves, at no cost.
 - **Watch your back:** after some real deals, someone follows the seller. Get far away to lose them. Lead them to a property you own and your next three orders are twice as likely to be cops.
+- **One of your regulars may be a rat.** Now and then one starts talking to the police, and cops turn up more often. Another regular will text you who they suspect, but they can be wrong.
+- **Catch the rat with bait:** between orders, text a regular "Got something big. Meet me?". They wait at a deal spot from 6pm to 9pm. Watch from at least 15 metres away. If they're the rat, one or two officers are hiding nearby: look at one and press **G** to prove it. Get too close and they leave. If nobody's hiding, they're clean, but being stood up costs you some of their trust.
+- **Then you decide:** "You work for me now" feeds the police lies, so far fewer cops for your next six orders, but they could turn again. "We're done" means fewer cops for three orders, and they don't come back for two weeks.
 - **Call it off** by text if you don't like it. That's free if it was a cop or a robber, but counts as a missed deadline if the client was real. They'll tell you which.
 - **Plans change:** about 1 in 4 meetups move to a new place when you first get close.
 - **Two-person jobs:** with two or more players in the game, about 1 in 4 orders from level 2 has two clients at two places far apart, each wanting half. Hand over both within 30 in-game minutes (about 30 seconds) of each other for 50% extra. Slower than that, or alone, the second half still pays its normal price. If it's a trap, only one of the two clients is bad.
@@ -34,8 +37,9 @@ Everyone in the game needs the same version of all of these. If your VIP Orders 
 
 1. Install [MelonLoader](https://github.com/LavaGang/MelonLoader/releases) 0.7.3.
 2. Install [S1API (Forked)](https://github.com/ifBars/S1API/releases) 3.2.5 by copying its `Mods` and `Plugins` folders into your Schedule I folder.
-3. Download [`SteamNetworkLib-IL2Cpp.dll`](https://github.com/ifBars/SteamNetworkLib/releases/tag/v1.6.0) 1.6.0, **rename it to `SteamNetworkLib.dll`**, and put it in the `UserLibs` folder (not `Mods`).
-4. Put [`VipOrders.dll`](download/VipOrders.dll) in the `Mods` folder.
+3. Put [`VipOrders.dll`](download/VipOrders.dll) in the `Mods` folder.
+
+Versions before 0.10.0 also needed `SteamNetworkLib.dll` in `UserLibs`. This one doesn't.
 
 The first order arrives the day after you load a save with the mod. To test it sooner, turn on `TestKeys` (see Settings) and the host can press these. Test orders pay out, but don't change your level or delay real orders:
 
@@ -45,6 +49,7 @@ The first order arrives the day after you load a save with the mod. To test it s
 - **F8** for an undercover cop, who asks for something you're carrying (5 units, packaged). **Shift+F8** for one who changes the meeting place
 - **F10** for a robber, who also asks for something you're carrying. **Shift+F10** to be followed
 - **F5** for a two-person job, which you can do alone by pressing **F6** to jump between the clients. **Shift+F5** for one where one of the clients is bad
+- **F11** to make a regular the rat, and get a text about it. **Shift+F11** for a fake meetup with the rat, starting now, and **Ctrl+F11** for one with someone innocent. Then **F6** takes you to a place to watch from. Do these between 4pm and 9pm, because of the police curfew
 - **F9** to write where you're standing to the log, and **Shift+F9** to go to someone who's hiding
 
 ## Settings
@@ -60,6 +65,7 @@ Saves are in `%USERPROFILE%\AppData\LocalLow\TVGS\Schedule I\Saves`.
 
 ## What changed
 
+- **0.10.0:** the rat. Fixed: co-op never connected, so the other player saw no orders. The mod now uses the game's own lobby and no longer needs SteamNetworkLib. Clients no longer ask for an order when there isn't one.
 - **0.9.5:** asking for more money, rush orders, trust and warnings from regulars. Fixed: a client whose order you'd called off could stay in the way of the next one at the same place.
 
 ## What's planned
