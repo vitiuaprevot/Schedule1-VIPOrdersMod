@@ -12,7 +12,7 @@ Everyone in the game needs the same version of all of these. You need the normal
 
 1. Install [MelonLoader](https://github.com/LavaGang/MelonLoader/releases) 0.7.3.
 2. Install [S1API (Forked)](https://github.com/ifBars/S1API/releases) 3.2.5 by copying its `Mods` and `Plugins` folders into your Schedule I folder.
-3. Put [`SteamNetworkLib-IL2Cpp.dll`](https://github.com/ifBars/SteamNetworkLib/releases/tag/v1.6.0) 1.6.0 in the `Mods` folder.
+3. Download [`SteamNetworkLib-IL2Cpp.dll`](https://github.com/ifBars/SteamNetworkLib/releases/tag/v1.6.0) 1.6.0, **rename it to `SteamNetworkLib.dll`**, and put it in the `UserLibs` folder (not `Mods`).
 4. Put [`VipOrders.dll`](download/VipOrders.dll) in the `Mods` folder.
 
 Then, in a loaded save, the host presses **F7** for a real client or **F8** for an undercover cop:

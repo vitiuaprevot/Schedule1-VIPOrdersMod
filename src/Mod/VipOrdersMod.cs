@@ -17,7 +17,7 @@ namespace VipOrders;
 /// <summary>0.1: a co-op test. The host presses F7 for a real client or F8 for a cop.</summary>
 public sealed class VipOrdersMod : MelonMod
 {
-    public const string Version = "0.1.0";
+    public const string Version = "0.1.1";
     private const int TestAmount = 5, TestPay = 500;
 
     private readonly OrderBook _book = new();
@@ -174,9 +174,17 @@ public sealed class VipOrdersMod : MelonMod
         ModPlayer.Local.CrimeData.SetPursuitLevel(PursuitLevel.Arresting);
     }
 
+    private string? _lastError;
+
     private void Safely(string what, Action action)
     {
         try { action(); }
-        catch (Exception e) { LoggerInstance.Error($"Couldn't {what}: {e}"); }
+        catch (Exception e)
+        {
+            var error = $"{what}: {e.GetType()} {e.Message}";
+            if (error == _lastError) return; // syncing runs twice a second, so don't repeat the same error
+            _lastError = error;
+            LoggerInstance.Error($"Couldn't {what}: {e}");
+        }
     }
 }
