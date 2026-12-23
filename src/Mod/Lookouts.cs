@@ -7,6 +7,7 @@ using Il2CppScheduleOne.PlayerScripts;
 using Il2CppScheduleOne.Police;
 using MelonLoader;
 using UnityEngine;
+using VipOrders.Core;
 
 namespace VipOrders;
 
@@ -23,12 +24,10 @@ internal static class Lookouts
     public static int Hide(VipContact client, Vector3 stand, System.Random rng)
     {
         Release();
-        var station = PoliceStation.GetClosestPoliceStation(stand);
-        if (station == null) return 0;
         _placedAt = Time.time;
         foreach (var place in Hideouts.Find(client, stand, rng.Next(1, 3), rng))
         {
-            var officer = station.PullOfficer();
+            var officer = FromStation(stand) ?? FromTheStreets();
             if (officer == null) break;
             var spot = new Vector3(place.X, place.Y, place.Z);
             Hidden.Add(new Hider(officer, spot, officer.BodySearchChance));
@@ -40,6 +39,51 @@ internal static class Lookouts
             Hideouts.Log($"An officer is waiting at {spot:F1}, {place.FromClient:F0} m from the client ({place.Cover}).");
         }
         return Hidden.Count;
+    }
+
+    private static PoliceOfficer? FromStation(Vector3 stand)
+    {
+        var stations = PoliceStation.PoliceStations.ToArray().Where(s => s != null).OrderBy(s => Vector3.Distance(s.transform.position, stand)).ToList();
+        Hideouts.Log($"Officers free at each station, nearest first: {string.Join(", ", stations.Select(s => s.OfficerPool.Count))}.");
+        foreach (var station in stations)
+            if (station.OfficerPool.Count > 0 && station.PullOfficer() is { } officer) return officer;
+        return null;
+    }
+
+    /// <summary>In the evening everyone can be out on patrol. Then one who's out of sight leaves their patrol for this.</summary>
+    private static PoliceOfficer? FromTheStreets()
+    {
+        var all = PoliceOfficer.Officers.ToArray();
+        var players = Player.PlayerList.ToArray().Where(p => p != null).Select(p => p.transform.position).ToList();
+        var cops = all.Select((o, i) => (o, i)).Where(x => x.o != null && Hidden.All(h => h.Officer != x.o)).Select(x => new Cop(x.i, DutyOf(x.o), x.o.IsConscious,
+            players.Count == 0 ? 999f : players.Min(p => Vector3.Distance(p, x.o.transform.position)))).ToList();
+        Hideouts.Log($"The station's empty. {cops.Count} officers are out: {string.Join(", ", cops.Select(c => $"{c.Duty} {c.FromPlayer:F0} m"))}.");
+        if (Borrowing.Choose(cops, 1) is not [var id]) return null;
+        Relieve(all[id]);
+        return all[id];
+    }
+
+    private static Duty DutyOf(PoliceOfficer o)
+    {
+        if (o.PursuitBehaviour.Active || o.VehiclePursuitBehaviour.Active || o.BodySearchBehaviour.Active || o.VehiclePatrolBehaviour.Enabled
+            || o.AssignedVehicle != null || o.IsInVehicle || o.CheckpointBehaviour.IsSearching) return Duty.Busy;
+        if (o.CheckpointBehaviour.Enabled) return Duty.Checkpoint;
+        if (o.SentryBehaviour.Enabled) return Duty.Guard;
+        return o.FootPatrolBehaviour.Enabled ? Duty.Patrol : Duty.None;
+    }
+
+    /// <summary>Takes an officer off what they were doing, so the rest of their patrol doesn't wait for them.</summary>
+    private static void Relieve(PoliceOfficer officer)
+    {
+        switch (DutyOf(officer))
+        {
+            case Duty.Patrol:
+                officer.FootPatrolBehaviour.Group?.Members.Remove(officer);
+                officer.FootPatrolBehaviour.Disable_Networked(null);
+                break;
+            case Duty.Guard: officer.UnassignFromSentryLocation(); break;
+            case Duty.Checkpoint: officer.UnassignFromCheckpoint(); break;
+        }
     }
 
     /// <summary>Call often. Officers stand still and watch the client, unless they have a reason to run.</summary>

@@ -76,6 +76,17 @@ internal static class Robber
 
     public static bool Fighting => _until > 0;
 
+    /// <summary>For the test key: where the robber is during a fight.</summary>
+    public static Transform? Body => Fighting && _goon != null ? _goon.transform : null;
+
+    /// <summary>For the test key. The same knockout as losing a fight.</summary>
+    public static bool KnockOut()
+    {
+        if (_goon == null || !_goon.IsConscious) return false;
+        _goon.Health.KnockOut();
+        return true;
+    }
+
     /// <summary>They go once nobody's close enough to see it.</summary>
     /// <param name="from">Walk away from here, for one who got away.</param>
     public static void Leave(Vector3? from = null)

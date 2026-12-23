@@ -14,7 +14,7 @@ internal static class Settings
     public static void Load()
     {
         var category = MelonPreferences.CreateCategory("VipOrders", "VIP Orders");
-        _testKeys = category.CreateEntry("TestKeys", false, "Test keys", "The host can start test orders with F7 to F10.");
+        _testKeys = category.CreateEntry("TestKeys", false, "Test keys", "The host can start test orders with F6 to F10.");
         _marker = category.CreateEntry("MapMarker", true, "Map marker", "Show the meetup on your map.");
         _reminders = category.CreateEntry("Reminders", true, "Reminders", "Say when you're carrying the whole order, and when it's the last day.");
     }

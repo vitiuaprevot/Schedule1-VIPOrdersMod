@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using Il2CppFishNet;
 using Il2CppScheduleOne.Persistence;
+using Il2CppScheduleOne.PlayerScripts;
 using Il2CppScheduleOne.UI;
+using Il2CppScheduleOne.UI.Phone.Messages;
 using MelonLoader;
 using S1API.GameTime;
 using S1API.Map;
@@ -19,11 +21,11 @@ namespace VipOrders;
 
 /// <summary>
 /// The host's game makes the orders and decides every handover. The other player's game shows the order and asks.
-/// Test keys for the host, if they're on in the settings: F7 an easy order (Calming), Shift+F7 a real one, F8 a cop, Shift+F8 a cop who changes the place, F10 a robber, Shift+F10 someone following you, F9 writes down where you're standing.
+/// Test keys for the host, if they're on in the settings: F6 takes you to the client or, in a fight, to the robber, Shift+F6 knocks the robber out, F7 an easy order (Calming), Shift+F7 a real one, F8 a cop, Shift+F8 a cop who changes the place, F10 a robber, Shift+F10 someone following you, F9 writes down where you're standing.
 /// </summary>
 public sealed class VipOrdersMod : MelonMod
 {
-    public const string Version = "0.9.0";
+    public const string Version = "0.9.1";
     private const float LeaveDistance = 30f, MoveDistance = 45f;
 
     private readonly System.Random _rng = new();
@@ -85,6 +87,8 @@ public sealed class VipOrdersMod : MelonMod
         if (!_inGame || GamePlayer.Local == null) return;
         if (Settings.TestKeys && _ready && IsHost && Keyboard.current is { } keys)
         {
+            if (keys.f6Key.wasPressedThisFrame && keys.shiftKey.isPressed) Safely("knock the robber out", () => LoggerInstance.Msg(Robber.KnockOut() ? "Knocked the robber out." : "There's no robber."));
+            else if (keys.f6Key.wasPressedThisFrame) Safely("go to the client", GoToClient);
             if (keys.f7Key.wasPressedThisFrame) Safely("start an order", () => StartOrder(keys.shiftKey.isPressed ? Test.Real : Test.Easy));
             if (keys.f8Key.wasPressedThisFrame) Safely("start a cop order", () => StartOrder(keys.shiftKey.isPressed ? Test.MovingSting : Test.Sting));
             if (keys.f10Key.wasPressedThisFrame && keys.shiftKey.isPressed) Safely("start a tail", () => { Hideouts.Tell = true; VipTail.Follow(GamePlayer.Local, Voices.Stranger.Id); });
@@ -109,7 +113,7 @@ public sealed class VipOrdersMod : MelonMod
         if (_pause.Tick(_link.VersionProblem(), Time.unscaledTime))
         {
             LoggerInstance.Warning($"Orders are paused. {_link.VersionProblem()}");
-            Notify("Orders paused: you need the same version");
+            Notify(Popups.Paused);
         }
         if (IsHost) HostTick();
         else GuestTick();
@@ -117,7 +121,7 @@ public sealed class VipOrdersMod : MelonMod
         ShowMarker();
         if (_gettingBack) GetBack();
         if (_levels.Next(_order) is { } level)
-            Notify(level.To > level.From ? $"Level up! You're on level {level.To}" : $"You dropped to level {level.To}");
+            Notify(Popups.Level(level.From, level.To));
         if (Settings.Reminders) Remind();
     }
 
@@ -130,7 +134,7 @@ public sealed class VipOrdersMod : MelonMod
         var nudge = _nudges.Next(_order, GameFacts.Now, () => Inventory.Pick(_order!) != null);
         if (nudge == Nudge.None) return;
         var name = Voices.Get(_order!.Contact).Name;
-        Notify(nudge == Nudge.Carrying ? $"You've got {name}'s whole order" : $"Last chance to meet {name}: midnight");
+        Notify(nudge == Nudge.Carrying ? Popups.Carrying(name) : Popups.LastDay(name));
     }
 
     private const string MarkerId = "vip_orders_meetup";
@@ -183,6 +187,18 @@ public sealed class VipOrdersMod : MelonMod
         MoveClient(now);
         AfterDeals();
         Publish();
+    }
+
+    private void GoToClient()
+    {
+        if (Robber.Body is { } robber)
+        {
+            PlayerMovement.Instance.Teleport(robber.position + robber.forward * 2f, Quaternion.LookRotation(-robber.forward), true);
+            return;
+        }
+        if (_order is not { Stage: Stage.Open } order || GameFacts.Spot(order.Spot) is not { } spot) { LoggerInstance.Msg("Nobody's waiting on you."); return; }
+        var stand = spot.CustomerStandPoint;
+        PlayerMovement.Instance.Teleport(stand.position + stand.forward * 2f, Quaternion.LookRotation(-stand.forward), true);
     }
 
     private enum Test { No, Easy, Real, Sting, MovingSting, Setup }
@@ -460,7 +476,7 @@ public sealed class VipOrdersMod : MelonMod
         if (_pause.On)
         {
             contact.Say("Not now.");
-            Notify("Orders paused: you need the same version");
+            Notify(Popups.Paused);
             return;
         }
         if (_order is not { Stage: Stage.Open } order || order.Contact != contact.Voice.Id)
@@ -526,7 +542,7 @@ public sealed class VipOrdersMod : MelonMod
         if (ending.Outcome == Outcome.Kept)
         {
             Inventory.RobberGone();
-            Notify("The robber got away with your product");
+            Notify(Popups.RobberGone);
             return;
         }
         Inventory.RobberBeaten();
@@ -538,14 +554,15 @@ public sealed class VipOrdersMod : MelonMod
     private void GetBack()
     {
         bool all = Inventory.GiveBack();
-        if (all || !_toldNoRoom) Notify(all ? "You got your product back" : "Make room to get your product back, before you quit");
+        if (all || !_toldNoRoom) Notify(all ? Popups.GotItBack : Popups.NoRoom);
         _toldNoRoom = !all;
         _gettingBack = !all;
     }
 
     private bool _gettingBack;
 
-    private static void Notify(string text) => NotificationsManager.Instance.SendNotification("VIP Orders", text, null, 5f, true);
+    private static void Notify((string Title, string Text) popup) =>
+        NotificationsManager.Instance.SendNotification(popup.Title, popup.Text, MessagesApp.Instance.AppIcon, 5f, true);
 
     // A request left lying around could be answered later, when nobody's at the client any more.
     private void StopWaiting()

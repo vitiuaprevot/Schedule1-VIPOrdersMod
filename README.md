@@ -4,7 +4,7 @@ A mod for [Schedule I](https://store.steampowered.com/app/3164500/Schedule_I/) w
 
 This is an unofficial fan-made mod. It isn't made or supported by the game's developer.
 
-**Status: 0.9.0 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers and tails are in. The cops, robbers and tails haven't been tried in the game yet, and co-op hasn't been confirmed, so back up your saves first.
+**Status: 0.9.1 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers and tails are in. It's been tested in the game by one player. Co-op hasn't been tried yet, so back up your saves first.
 
 ## How it works
 
@@ -33,6 +33,7 @@ Everyone in the game needs the same version of all of these. If your VIP Orders 
 
 The first order arrives the day after you load a save with the mod. To test it sooner, turn on `TestKeys` (see Settings) and the host can press these. Test orders pay out, but don't change your level or delay real orders:
 
+- **F6** to jump to the client once you've said yes, or to the robber during a fight, and **Shift+F6** to knock the robber out
 - **F7** for an easy order: 5 units with Calming, which OG Kush already has. The client waits at the nearest deal spot, at any hour
 - **Shift+F7** for a real order, also nearby and at any hour
 - **F8** for an undercover cop, who asks for something you're carrying (5 units, packaged). **Shift+F8** for one who changes the meeting place

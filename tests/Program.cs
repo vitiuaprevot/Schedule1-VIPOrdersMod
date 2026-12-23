@@ -312,6 +312,14 @@ Check("corners come first", HidingPlaces.Choose([P(20, 0, Cover.Open), P(0, 20, 
 Check("two hiders aren't side by side", HidingPlaces.Choose([P(20, 0), P(21, 0), P(0, 20)], 2) is [{ X: 20 }, { Z: 20 }]);
 Check("one is enough if that's all there is", HidingPlaces.Choose([P(20, 0), P(21, 0)], 2).Count == 1);
 
+// Officers already out on the streets, for when the station's empty
+
+Cop C(int id, Duty duty, bool awake = true, float player = 100) => new(id, duty, awake, player);
+Check("nobody chasing, driving or knocked out is taken", Borrowing.Choose([C(1, Duty.Busy), C(2, Duty.None, awake: false)], 2).Count == 0);
+Check("nobody a player could see is taken", Borrowing.Choose([C(1, Duty.Patrol, player: 30)], 2).Count == 0);
+Check("spare officers first, then patrols, then guards", Borrowing.Choose([C(1, Duty.Guard), C(2, Duty.Patrol), C(3, Duty.None), C(4, Duty.Checkpoint)], 4) is [3, 2, 1, 4]);
+Check("only as many as needed are taken", Borrowing.Choose([C(1, Duty.Patrol), C(2, Duty.Patrol)], 1) is [1]);
+
 // Setups
 
 OrderBook Trap() { var b = new OrderBook(new Random(1)); b.Restore(null, Stage.None, new Progress(3, 1), 0); b.Offer(Make() with { Kind = Kind.Setup }); b.Accept("o1", 600); return b; }
@@ -398,6 +406,13 @@ var pause = new Pause();
 Check("a friend gets time to load in", !pause.Tick("blank", 0) && !pause.Tick("blank", 89) && !pause.On);
 Check("then it pauses and says so once", pause.Tick("blank", 90) && pause.On && !pause.Tick("blank", 91) && pause.On);
 Check("and carries on once it's sorted", !pause.Tick(null, 92) && !pause.On && !pause.Tick("blank", 93) && !pause.On);
+
+// Pop-ups: the game cuts the text off after about 22 letters
+
+var popups = new[] { Popups.Carrying("Otis"), Popups.LastDay("Otis"), Popups.Level(1, 2), Popups.Level(5, 4), Popups.Paused, Popups.RobberGone, Popups.GotItBack, Popups.NoRoom };
+foreach (var (title, text) in popups) Check($"\"{title}: {text}\" fits", title.Length is > 0 and <= 22 && text.Length is > 0 and <= 22);
+Check("a reminder says who it's about", Popups.Carrying("Otis").Title == "Otis" && Popups.LastDay("Otis").Title == "Otis");
+Check("a level change says which way", Popups.Level(1, 2).Text == "Up to level 2" && Popups.Level(5, 4).Text == "Down to level 4");
 
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;
