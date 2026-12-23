@@ -54,5 +54,45 @@ var shared = new SharedOrder("o1", Stage.Open, 5, 500);
 Check("messages survive the trip", Wire.ReadOrder(Wire.Write(shared)) == shared && Wire.ReadRequest(Wire.Write(Ask("r1"))) == Ask("r1") && Wire.ReadResult(Wire.Write(first)) == first);
 Check("junk messages are ignored", Wire.ReadOrder("") == null && Wire.ReadOrder("a|9|1|1") == null && Wire.ReadRequest("x") == null && Wire.ReadResult(null) == null);
 
+// Levels
+
+Check("the level table", Levels.Get(4) == new Level(4, 3, 1, 15, 2, 2.0) && Levels.Get(0).Number == 1 && Levels.Get(9).Number == 5);
+Check("two finished orders go up a level", Progress.Start.Finish() == new Progress(1, 1) && Progress.Start.Finish().Finish() == new Progress(2, 0));
+Check("level 5 is the top", new Progress(5, 1).Finish() == new Progress(5, 0));
+Check("a missed deadline goes down a level", new Progress(3, 1).Miss() == new Progress(2, 0) && Progress.Start.Miss() == new Progress(1, 0));
+
+// Making orders
+
+var kitchen = new FakeKitchen(new() { ["weed"] = ["calm"], ["meth"] = [], ["mix"] = ["calm", "spicy", "glow"] }, ["cola", "soap", "chili", "gum", "oil", "paste"]);
+string problem = "";
+for (int i = 0; i < 5000 && problem == ""; i++)
+{
+    var level = Levels.Get(1 + i % 5);
+    if (OrderMaker.Make(kitchen, level, rng) is not { } r) { problem = "no order"; break; }
+    var made = kitchen.Start(r.Product);
+    foreach (var item in r.Ingredients) made = kitchen.Mix(r.Product, made, item);
+    if (r.Wanted.Length != level.Wanted || r.Amount != level.Amount || r.Days != level.Days) problem = $"wrong level: {r}";
+    if (r.Banned.Length > level.Banned) problem = "too many banned";
+    if (!r.Wanted.All(made.Contains) || r.Banned.Any(made.Contains)) problem = "can't be made";
+    if (r.Wanted.Concat(r.Banned).Distinct().Count() != r.Wanted.Length + r.Banned.Length) problem = "repeated effect";
+    if (r.Pay != Math.Max(10, (int)Math.Round(kitchen.Value(r.Product, made) * r.Amount * level.Pay / 10) * 10)) problem = "wrong pay";
+}
+Check($"5000 orders can all be made {problem}", problem == "");
+Check("banned effects do turn up", Enumerable.Range(0, 50).Any(_ => OrderMaker.Make(kitchen, Levels.Get(5), rng)!.Banned.Length == 2));
+Check("no products, no order", OrderMaker.Make(new FakeKitchen(new(), ["cola"]), Levels.Get(1), rng) == null);
+Check("a new crew gets an easier order", OrderMaker.Make(new FakeKitchen(new() { ["weed"] = ["calm"] }, []), Levels.Get(5), rng) is { Amount: 5, Wanted: ["calm"], Ingredients: [] });
+Check("nothing with effects, no order", OrderMaker.Make(new FakeKitchen(new() { ["weed"] = [] }, []), Levels.Get(5), rng) == null);
+
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;
+
+/// <summary>Every ingredient adds its own effect; chili also turns calm into wired.</summary>
+sealed class FakeKitchen(Dictionary<string, string[]> products, string[] ingredients) : IKitchen
+{
+    public IReadOnlyList<string> Products => products.Keys.ToList();
+    public IReadOnlyList<string> Ingredients => ingredients;
+    public IReadOnlyList<string> Start(string product) => products[product];
+    public IReadOnlyList<string> Mix(string product, IReadOnlyList<string> effects, string ingredient) =>
+        effects.Select(e => ingredient == "chili" && e == "calm" ? "wired" : e).Append("fx-" + ingredient).Distinct().Take(8).ToList();
+    public float Value(string product, IReadOnlyList<string> effects) => 35f * (1 + 0.21f * effects.Count);
+}
