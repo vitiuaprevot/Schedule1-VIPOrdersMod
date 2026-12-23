@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Il2CppFishNet;
 using Il2CppScheduleOne.Persistence;
+using Il2CppScheduleOne.UI;
 using MelonLoader;
 using S1API.GameTime;
 using S1API.Map;
@@ -18,11 +19,11 @@ namespace VipOrders;
 
 /// <summary>
 /// The host's game makes the orders and decides every handover. The other player's game shows the order and asks.
-/// Test keys for the host: F7 an easy order (Calming), Shift+F7 a real one, F8 a cop, Shift+F8 a cop who changes the place, F9 writes down where you're standing.
+/// Test keys for the host: F7 an easy order (Calming), Shift+F7 a real one, F8 a cop, Shift+F8 a cop who changes the place, F10 a robber, Shift+F10 someone following you, F9 writes down where you're standing.
 /// </summary>
 public sealed class VipOrdersMod : MelonMod
 {
-    public const string Version = "0.3.0";
+    public const string Version = "0.4.0";
     private const float LeaveDistance = 30f, MoveDistance = 45f;
 
     private readonly System.Random _rng = new();
@@ -63,6 +64,10 @@ public sealed class VipOrdersMod : MelonMod
         _marked = null;
         _hidFor = null;
         Lookouts.Forget();
+        Robber.Forget();
+        VipTail.Forget();
+        _robbedOf = _robbery = null;
+        _gettingBack = _toldNoRoom = false;
         _tryAgainAt = 0;
         _answered.Clear();
         if (_inGame) return;
@@ -77,6 +82,8 @@ public sealed class VipOrdersMod : MelonMod
         {
             if (keys.f7Key.wasPressedThisFrame) Safely("start an order", () => StartOrder(keys.shiftKey.isPressed ? Test.Real : Test.Easy));
             if (keys.f8Key.wasPressedThisFrame) Safely("start a cop order", () => StartOrder(keys.shiftKey.isPressed ? Test.MovingSting : Test.Sting));
+            if (keys.f10Key.wasPressedThisFrame && keys.shiftKey.isPressed) Safely("start a tail", () => VipTail.Follow(GamePlayer.Local, Voices.Stranger.Id));
+            else if (keys.f10Key.wasPressedThisFrame) Safely("start a robbery", () => StartOrder(Test.Setup));
             if (keys.f9Key.wasPressedThisFrame) LoggerInstance.Msg($"You're at {GamePlayer.Local.transform.position:F2}.");
         }
         if (Time.unscaledTime < _nextTick) return;
@@ -97,6 +104,7 @@ public sealed class VipOrdersMod : MelonMod
         else GuestTick();
         if (_order is { Stage: Stage.Offered or Stage.Open } order) VipContact.Find(order.Contact)?.ConnectReplies();
         ShowMarker();
+        if (_gettingBack) GetBack();
     }
 
     private const string MarkerId = "vip_orders_meetup";
@@ -145,14 +153,15 @@ public sealed class VipOrdersMod : MelonMod
             StartOrder(Test.No);
         MaybeMove(now);
         MoveClient(now);
+        AfterDeals();
         Publish();
     }
 
-    private enum Test { No, Easy, Real, Sting, MovingSting }
+    private enum Test { No, Easy, Real, Sting, MovingSting, Setup }
 
     private void StartOrder(Test test)
     {
-        bool testing = test != Test.No, cop = test is Test.Sting or Test.MovingSting;
+        bool testing = test != Test.No, trap = test is Test.Sting or Test.MovingSting or Test.Setup;
         if (_link.VersionProblem() is { } problem)
         {
             if (testing || problem != _lastProblem) LoggerInstance.Warning(problem);
@@ -164,21 +173,21 @@ public sealed class VipOrdersMod : MelonMod
         _tryAgainAt = now + OrderBook.Day;
 
         var kitchen = new GameFacts();
-        var recipe = OrderMaker.Make(kitchen, Levels.Get(cop ? 1 : _book.Progress.Level), _rng);
+        var recipe = OrderMaker.Make(kitchen, Levels.Get(trap ? 1 : _book.Progress.Level), _rng);
         var spot = GameFacts.PickSpot(_rng, testing ? GamePlayer.Local.transform.position : null);
-        var contact = VipContact.Find(cop ? Voices.Stranger.Id : Voices.Pick(_rng, _book.Current?.Contact).Id);
+        var contact = VipContact.Find(trap ? Voices.Stranger.Id : Voices.Pick(_rng, _book.Current?.Contact).Id);
         if (recipe == null || spot == null || contact == null)
         {
             LoggerInstance.Warning($"Can't make an order yet (mix: {recipe != null}, place: {spot != null}, client: {contact != null}).");
             return;
         }
         if (test == Test.Easy) recipe = OrderMaker.Easy(kitchen, "calming") ?? recipe;
-        // A cop test order takes whatever the host is already carrying.
-        if (cop && Inventory.AnyEffect() is { } carried) recipe = recipe with { Wanted = new[] { carried }, Banned = Array.Empty<string>() };
+        // A trap takes whatever the host is already carrying.
+        if (trap && Inventory.AnyEffect() is { } carried) recipe = recipe with { Wanted = new[] { carried }, Banned = Array.Empty<string>() };
 
         var id = contact.Voice.Id;
         bool regular = id != Voices.Stranger.Id;
-        var kind = cop ? Kind.Sting : testing ? Kind.Real : Clients.Roll(_rng, _book.History, !regular || _lastOrders.ContainsKey(id));
+        var kind = test == Test.Setup ? Kind.Setup : trap ? Kind.Sting : testing ? Kind.Real : Clients.Roll(_rng, _book.History, !regular || _lastOrders.ContainsKey(id));
         bool moves = test == Test.MovingSting || test is Test.No or Test.Real && Clients.Moves(_rng);
         var order = new Order(Guid.NewGuid().ToString("N")[..8], id, recipe.Wanted, recipe.Banned, recipe.Amount, recipe.Pay,
             recipe.Days, spot, kind, now, 0, testing, Clients.SoundsOff(_rng, kind, regular), moves ? GameFacts.PickNext(_rng, spot) : null);
@@ -230,26 +239,36 @@ public sealed class VipOrdersMod : MelonMod
         VipContact.Find(order.Contact)?.TextOpen(Voices.NewPlace(order.Contact, PlaceName(_book.Current!.Spot)));
     }
 
-    private static bool AnyoneWithin(float metres, Vector3 point) =>
+    internal static bool AnyoneWithin(float metres, Vector3 point) =>
         GamePlayer.PlayerList.ToArray().Any(p => p != null && Vector3.Distance(p.transform.position, point) < metres);
 
     private string? _hidFor;
 
-    /// <summary>Officers hide while an undercover client waits, and leave when the client does.</summary>
+    /// <summary>Officers or a robber hide while a bad client waits, and leave when the client does.</summary>
     private void MoveLookouts(int now, VipContact? client, Vector3 stand)
     {
         var order = _book.Current;
-        var wanted = client != null && order!.Kind == Kind.Sting ? $"{order.Id} {now / OrderBook.Day}" : null;
-        if (wanted != null && wanted == _hidFor) { Lookouts.Hold(stand); return; }
+        var wanted = client != null && order!.Kind != Kind.Real ? $"{order.Id} {now / OrderBook.Day}" : null;
+        if (wanted != null && wanted == _hidFor)
+        {
+            if (order!.Kind == Kind.Sting) Lookouts.Hold(stand);
+            else if (!Robber.Hold(stand) && _book.GiveUp(now))
+            {
+                LoggerInstance.Msg("The robber was knocked out before the handover, so the client left.");
+                client!.TextEnd("You found my friend. Forget it, we're gone.");
+            }
+            return;
+        }
         if (wanted == null)
         {
             if (_hidFor != null) Lookouts.Release();
+            if (_hidFor != null && !Robber.Fighting) Robber.Leave();
             _hidFor = null;
             return;
         }
         _hidFor = wanted;
-        if (Lookouts.Hide(client!, stand, _rng) > 0) return;
-        LoggerInstance.Msg("No officer could hide, so this client is real.");
+        if (order!.Kind == Kind.Sting ? Lookouts.Hide(client!, stand, _rng) > 0 : Robber.Hide(client!, stand, _rng)) return;
+        LoggerInstance.Msg("Nobody could hide, so this client is real.");
         _book.TurnReal();
         _hidFor = null;
     }
@@ -293,14 +312,42 @@ public sealed class VipOrdersMod : MelonMod
         var order = _book.Current!;
         VipContact.Find(order.Contact)?.TextEnd(null);
         if (result.Outcome == Outcome.Paid && order.Contact != Voices.Stranger.Id) _lastOrders[order.Contact] = order.Wanted;
+        var seller = GamePlayer.PlayerList.ToArray().FirstOrDefault(p => p != null && p.PlayerCode == result.Seller);
+        if (result.Outcome == Outcome.Paid && seller != null && !order.AnyTime && Clients.GetsTail(_rng)) VipTail.Follow(seller, order.Contact);
+        if (result.Outcome == Outcome.Robbed && seller != null)
+        {
+            _robbery = result.RequestId;
+            Robber.Attack(seller);
+        }
         if (result.Outcome == Outcome.Busted)
         {
-            var seller = GamePlayer.PlayerList.ToArray().FirstOrDefault(p => p.PlayerCode == result.Seller);
             if (seller != null && VipContact.Find(order.Contact) is { } client) MelonCoroutines.Start(Lookouts.Spring(seller, client.Position));
             else LoggerInstance.Warning("Couldn't find the seller to send police after.");
         }
         Publish();
         return result;
+    }
+
+    private string? _robbery;
+
+    /// <summary>Robbers and tails, which carry on once the order's over.</summary>
+    private void AfterDeals()
+    {
+        var fight = Robber.Tick();
+        if (fight is Robber.Fight.Beaten or Robber.Fight.GotAway)
+        {
+            LoggerInstance.Msg($"The robber: {fight}.");
+            if (fight == Robber.Fight.Beaten && _robbery != null && _book.GiveBack(_robbery) is { } back)
+            {
+                if (_robbedOf == back.RequestId) GetBack();
+                else _link.Result = Wire.Write(back);
+            }
+            _robbery = null;
+        }
+        var (end, client) = VipTail.Tick(0.5f, _rng);
+        if (end == TailEnd.None) return;
+        if (end == TailEnd.LedHome) _book.LedHome();
+        VipContact.Find(client)?.TextEnd(Voices.AfterTail(client, end));
     }
 
     // The other player
@@ -309,6 +356,7 @@ public sealed class VipOrdersMod : MelonMod
     {
         _order = Wire.ReadOrder(_link.Order);
         if (_replyUntil > 0 && Time.unscaledTime > _replyUntil) ClearReply();
+        if (_robbedOf != null && Wire.ReadResult(_link.Result) is { Outcome: Outcome.Returned } back && back.RequestId == _robbedOf) GetBack();
         if (_waitingFor == null) return;
         if (Wire.ReadResult(_link.Result) is { } result && result.RequestId == _waitingFor) Finish(result);
         else if (Time.unscaledTime > _waitingUntil)
@@ -376,6 +424,8 @@ public sealed class VipOrdersMod : MelonMod
         StopWaiting();
         LoggerInstance.Msg($"Result for me: {result}");
         if (result.Outcome == Outcome.Refused) { _talkingTo?.Say("Not now."); return; }
+        // The robber went down before this game even heard about the robbery, so there's nothing to take.
+        if (result.Outcome == Outcome.Returned) { _talkingTo?.Say("Forget it, I'm out of here."); return; }
         if (!Inventory.Take(_handing!))
         {
             LoggerInstance.Warning("The product was gone before the handover finished.");
@@ -388,9 +438,32 @@ public sealed class VipOrdersMod : MelonMod
             _talkingTo?.Say(_talkingTo.Voice.Paid);
             return;
         }
+        if (result.Outcome == Outcome.Robbed)
+        {
+            _robbedOf = result.RequestId;
+            _talkingTo?.Say("Cheers for the freebie. Get them!");
+            return;
+        }
         _talkingTo?.Say("Police! Don't move!");
         Lookouts.MakeWanted(GamePlayer.Local);
     }
+
+    private string? _robbedOf;
+    private bool _toldNoRoom;
+
+    // The robber's down, so their product goes back to whoever they took it from. Waits for room if there isn't any.
+    private void GetBack()
+    {
+        bool all = Inventory.GiveBack();
+        if (all || !_toldNoRoom) Notify(all ? "You got your product back" : "Make room to get your product back");
+        _toldNoRoom = !all;
+        _gettingBack = !all;
+        if (all) _robbedOf = null;
+    }
+
+    private bool _gettingBack;
+
+    private static void Notify(string text) => NotificationsManager.Instance.SendNotification("VIP Orders", text, null, 5f, true);
 
     // A request left lying around could be answered later, when nobody's at the client any more.
     private void StopWaiting()
