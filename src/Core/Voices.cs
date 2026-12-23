@@ -121,7 +121,17 @@ public static class Voices
     public static string NewPlace(string id, string place) => Styled(Get(id), $"Change of plan. Meet me here instead: {place}.");
 
     /// <summary>After the crew calls it off. This is how they find out whether they were right.</summary>
-    public static string CalledOff(Order order) => order.Kind == Kind.Sting
-        ? "All units, stand down. They're not coming. ...Wrong chat."
-        : Styled(Get(order.Contact), "Seriously? I was legit. That's the last time I wait around for you.");
+    public static string CalledOff(Order order) => order.Kind switch
+    {
+        Kind.Sting => "All units, stand down. They're not coming. ...Wrong chat.",
+        Kind.Setup => "Go home, bro, they're not coming. No easy money tonight. ...Wrong chat.",
+        _ => Styled(Get(order.Contact), "Seriously? I was legit. That's the last time I wait around for you.")
+    };
+
+    public static string AfterTail(string id, TailEnd end) => Styled(Get(id), end switch
+    {
+        TailEnd.Lost => "Someone followed you after our deal. Looks like you lost them. Nice.",
+        TailEnd.LedHome => "Someone followed you after our deal, right to your place. The cops will be watching your next few orders.",
+        _ => "Someone followed you after our deal, but they gave up."
+    });
 }

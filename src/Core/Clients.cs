@@ -3,19 +3,26 @@ using System;
 namespace VipOrders.Core;
 
 /// <summary>Who the client really is. Only the host knows.</summary>
-public enum Kind { Real, Sting }
+public enum Kind { Real, Sting, Setup }
 
-/// <summary>How many orders have come in, and whether the last client was a bad one.</summary>
-public readonly record struct History(int Orders, bool LastBad);
+/// <summary>How many orders have come in, whether the last client was a bad one, and how many more orders the police are watching.</summary>
+public readonly record struct History(int Orders, bool LastBad, int Watched = 0);
 
 public static class Clients
 {
-    // Never two in a row, so 1 in 4 works out at about 1 in 5 overall.
-    private const double Sting = 0.25;
+    // Never two in a row, so these work out at about 1 in 5 and 1 in 10 overall.
+    private const double Sting = 2 / 7.0, Setup = 1 / 7.0;
 
     /// <param name="known">False for a regular who hasn't finished an order yet. The crew needs a voice to compare first.</param>
-    public static Kind Roll(Random rng, History history, bool known) =>
-        known && history.Orders >= 2 && !history.LastBad && rng.NextDouble() < Sting ? Kind.Sting : Kind.Real;
+    public static Kind Roll(Random rng, History history, bool known)
+    {
+        if (!known || history.Orders < 2 || history.LastBad) return Kind.Real;
+        double sting = history.Watched > 0 ? Sting * 2 : Sting, roll = rng.NextDouble();
+        return roll < sting ? Kind.Sting : roll < sting + Setup ? Kind.Setup : Kind.Real;
+    }
+
+    /// <summary>Whether someone follows the seller after a real deal.</summary>
+    public static bool GetsTail(Random rng) => rng.Next(6) == 0;
 
     public static bool SoundsOff(Random rng, Kind kind, bool regular) =>
         rng.NextDouble() < (kind == Kind.Real ? 1 / 6.0 : regular ? 0.7 : 0.5);

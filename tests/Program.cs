@@ -238,18 +238,19 @@ Check("a stranger's marker too", Voices.Marker(fussy with { Contact = Voices.Str
 
 // Who the client really is
 
-int stings = 0, inARow = 0, early = 0; var past = new History(0, false); bool lastBad = false;
+int stings = 0, setups = 0, inARow = 0, early = 0; var past = new History(0, false); bool lastBad = false;
 for (int i = 0; i < 20000; i++)
 {
     var kind = Clients.Roll(rng, past, true);
     bool bad = kind != Kind.Real;
-    if (bad) stings++;
+    if (kind == Kind.Sting) stings++;
+    if (kind == Kind.Setup) setups++;
     if (bad && lastBad) inARow++;
     lastBad = bad;
     past = new History(past.Orders + 1, bad);
     if (Clients.Roll(rng, new History(i % 2, false), true) != Kind.Real) early++;
 }
-Check($"about 1 in 5 are stings ({stings / 200}%)", stings is > 3600 and < 4400);
+Check($"about 1 in 5 are stings and 1 in 10 setups ({stings / 200}%, {setups / 200}%)", stings is > 3600 and < 4400 && setups is > 1700 and < 2300);
 Check("never two in a row, and never in the first two orders", inARow == 0 && early == 0);
 Check("a regular who hasn't bought anything yet is always real", Enumerable.Range(0, 5000).All(_ => Clients.Roll(rng, new History(9, false), false) == Kind.Real));
 int Share(Func<bool> f) { int n = 0; for (int i = 0; i < 10000; i++) if (f()) n++; return n / 100; }
@@ -307,6 +308,44 @@ Check("too close, too far or too near a player is no good", HidingPlaces.Choose(
 Check("corners come first", HidingPlaces.Choose([P(20, 0, Cover.Open), P(0, 20, Cover.Behind), P(-20, 0)], 1) is [{ X: -20 }]);
 Check("two hiders aren't side by side", HidingPlaces.Choose([P(20, 0), P(21, 0), P(0, 20)], 2) is [{ X: 20 }, { Z: 20 }]);
 Check("one is enough if that's all there is", HidingPlaces.Choose([P(20, 0), P(21, 0)], 2).Count == 1);
+
+// Setups
+
+OrderBook Trap() { var b = new OrderBook(new Random(1)); b.Restore(null, Stage.None, new Progress(3, 1), 0); b.Offer(Make() with { Kind = Kind.Setup }); b.Accept("o1", 600); return b; }
+var robbed = Trap();
+Check("a robber's client pays nothing and the level stays", Give(robbed, Ask("r1")) is { Outcome: Outcome.Robbed, Pay: 0, Units: 5 } && robbed.Progress == new Progress(3, 1) && robbed.Stage == Stage.Done);
+Check("knocking the robber out gives it back once", robbed.GiveBack("r1") is { Outcome: Outcome.Returned, Seller: "A", Units: 5 } && robbed.GiveBack("r1") == null);
+var paid = Open(); Give(paid, Ask("r1"));
+Check("nothing comes back from a normal deal", paid.GiveBack("r1") == null && paid.GiveBack("nope") == null);
+var scared = Trap();
+Check("knocking them out first ends the order for free", scared.GiveUp(FourPm) && scared.Stage == Stage.Done && scared.Progress == new Progress(3, 1) && !scared.GiveUp(FourPm));
+Check("a returned result survives the trip", Wire.ReadResult(Wire.Write(new HandoverResult("r1", "A", Outcome.Returned, 5, 0))) == new HandoverResult("r1", "A", Outcome.Returned, 5, 0));
+Check("calling off a robber is free, and doesn't sound like the police", Trap() is var off && off.Reply("o1", Word.CallOff, FourPm) == Answered.CalledOff && off.Progress == new Progress(3, 1) && !Voices.CalledOff(off.Current!).Contains("units") && !Voices.CalledOff(off.Current!).Contains("legit"));
+
+// Tails
+
+Check("1 in 6 real deals gets a tail", Share(() => Clients.GetsTail(rng)) is > 13 and < 20);
+Check("being watched doubles stings", Share(() => Clients.Roll(rng, new History(9, false, 3), true) == Kind.Sting) is > 53 and < 61 && Share(() => Clients.Roll(rng, new History(9, false), true) == Kind.Sting) is > 25 and < 32);
+Check("but never two bad ones in a row", Enumerable.Range(0, 3000).All(_ => Clients.Roll(rng, new History(9, true, 3), true) == Kind.Real));
+var hot = new OrderBook(new Random(1));
+hot.LedHome();
+var left = new List<int>();
+foreach (var id in new[] { "a", "b", "c", "d" }) { hot.Offer(Make(id)); hot.Pass(id, 700); left.Add(hot.History.Watched); }
+Check("for three orders", left is [2, 1, 0, 0]);
+var hotKept = new OrderBook(new Random(1));
+hot.LedHome();
+Reload(SaveData.From(hot, new()))!.ApplyTo(hotKept);
+Check("and it's saved", hotKept.History.Watched == 3);
+
+TailEnd Follow(Tail t, int seconds, float metres, bool home = false) { var end = TailEnd.None; for (int i = 0; i < seconds * 2 && end == TailEnd.None; i++) end = t.Tick(0.5f, metres, home); return end; }
+Check("lost after 20 seconds far away", Follow(new Tail(), 19, 70) == TailEnd.None && Follow(new Tail(), 21, 70) == TailEnd.Lost);
+var close = new Tail();
+Check("coming back resets that", Follow(close, 15, 70) == TailEnd.None && Follow(close, 1, 30) == TailEnd.None && Follow(close, 15, 70) == TailEnd.None);
+Check("gives up after 5 minutes", Follow(new Tail(), 299, 20) == TailEnd.None && Follow(new Tail(), 301, 20) == TailEnd.GaveUp);
+Check("leading them home counts", Follow(new Tail(), 1, 20, true) == TailEnd.LedHome);
+Check("but not if they're too far back to see", Follow(new Tail(), 1, 70, true) == TailEnd.None);
+Check("walks when far, waits when close", Tail.Step(30) == Pace.Closer && Tail.Step(20) == Pace.Stay && Tail.Step(10) == Pace.Back);
+Check("a text says how it ended", new[] { TailEnd.Lost, TailEnd.GaveUp, TailEnd.LedHome }.Select(e => Voices.AfterTail("vip_dez", e)).Distinct().Count() == 3);
 
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;

@@ -5,7 +5,7 @@ using System.Linq;
 namespace VipOrders.Core;
 
 public enum Stage { None, Offered, Open, Done }
-public enum Outcome { Refused, Paid, Busted }
+public enum Outcome { Refused, Paid, Busted, Robbed, Returned }
 public enum Change { None, Expired, Missed }
 
 /// <summary>Times are total in-game minutes. Deadline is 0 until accepted. AnyTime is for test orders. Odd: the text sounds off. MovesTo: the client will change the place to this.</summary>
@@ -44,7 +44,7 @@ public sealed class OrderBook
         if (Stage is Stage.Offered or Stage.Open) return false;
         Current = order;
         Stage = Stage.Offered;
-        if (!order.AnyTime) History = new History(History.Orders + 1, order.Kind != Kind.Real);
+        if (!order.AnyTime) History = new History(History.Orders + 1, order.Kind != Kind.Real, System.Math.Max(0, History.Watched - 1));
         return true;
     }
 
@@ -95,9 +95,8 @@ public sealed class OrderBook
         {
             if (order.Kind == Kind.Real) Progress = Progress.Finish();
             End(now);
-            result = order.Kind == Kind.Sting
-                ? new HandoverResult(request.RequestId, request.Seller, Outcome.Busted, order.Amount, 0)
-                : new HandoverResult(request.RequestId, request.Seller, Outcome.Paid, order.Amount, order.Pay);
+            var outcome = order.Kind switch { Kind.Sting => Outcome.Busted, Kind.Setup => Outcome.Robbed, _ => Outcome.Paid };
+            result = new HandoverResult(request.RequestId, request.Seller, outcome, order.Amount, outcome == Outcome.Paid ? order.Pay : 0);
         }
         _answered[request.RequestId] = result;
         return result;
@@ -117,6 +116,24 @@ public sealed class OrderBook
         Current = Current with { Spot = spot, MovesTo = null };
         return true;
     }
+
+    /// <summary>The robber went down, so the seller gets the product back. Null if there's nothing to give back.</summary>
+    public HandoverResult? GiveBack(string requestId)
+    {
+        if (!_answered.TryGetValue(requestId, out var result) || result.Outcome != Outcome.Robbed) return null;
+        return _answered[requestId] = result with { Outcome = Outcome.Returned };
+    }
+
+    /// <summary>The client leaves because their robber was knocked out before the handover. Costs nothing.</summary>
+    public bool GiveUp(int now)
+    {
+        if (Stage != Stage.Open) return false;
+        End(now);
+        return true;
+    }
+
+    /// <summary>A tail saw where the crew lives, so the police watch the next three orders.</summary>
+    public void LedHome() => History = History with { Watched = 3 };
 
     /// <summary>For when there's nothing to find at the meetup, so it can't be a trap.</summary>
     public void TurnReal()
