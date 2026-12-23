@@ -1,3 +1,5 @@
+using System;
+
 namespace VipOrders.Core;
 
 /// <summary>What the pop-ups on the left say. The game cuts off anything past about 22 letters.</summary>
@@ -6,9 +8,24 @@ public static class Popups
     private const string Mod = "VIP Orders";
 
     public static readonly (string Title, string Text) Paused = ("VIP Orders paused", "Mod versions differ"),
-        RobberGone = (Mod, "The robber got away"), GotItBack = (Mod, "Got your product back"), NoRoom = (Mod, "Free up a slot first");
+        RobberGone = (Mod, "The robber got away"), GotItBack = (Mod, "Got your product back"), NoRoom = (Mod, "Free up a slot first"), NobodyThere = ("Look out", "Nobody to call out");
 
     public static (string Title, string Text) Carrying(string name) => (name, "You've got it all");
     public static (string Title, string Text) LastDay(string name) => (name, "Meet me by midnight");
     public static (string Title, string Text) Level(int from, int to) => (Mod, to > from ? $"Up to level {to}" : $"Down to level {to}");
+
+    private const float NearClient = 60f;
+    private static readonly string[] Ways = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+
+    /// <param name="east">How far east of the client they are, or null without a meetup.</param>
+    public static (string Title, string Text) CalledOut(bool cop, float? east, float? north)
+    {
+        var who = cop ? "Cop" : "Someone";
+        if (east is not { } x || north is not { } z || MathF.Sqrt(x * x + z * z) is var metres && metres > NearClient) return ("Look out", $"{who}, on your map");
+        var way = Ways[((int)MathF.Round(MathF.Atan2(x, z) / (MathF.PI / 4)) + 8) % 8];
+        return ("Near the client", $"{who}, {metres:F0} m {way}");
+    }
+
+    /// <summary>The label on a call-out's map marker.</summary>
+    public static string CalledOutBy(CallOut call) => $"{(call.Cop ? "Cop" : "Someone")}, called out by {call.Caller}";
 }

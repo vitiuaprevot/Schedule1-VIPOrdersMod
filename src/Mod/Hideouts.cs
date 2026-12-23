@@ -71,7 +71,8 @@ internal static class Hideouts
         return chosen;
     }
 
-    private static bool Sees(Vector3 from, Vector3 to) => !Physics.Linecast(from, to, World, QueryTriggerInteraction.Ignore);
+    /// <summary>Whether nothing solid is in between.</summary>
+    public static bool Sees(Vector3 from, Vector3 to) => !Physics.Linecast(from, to, World, QueryTriggerInteraction.Ignore);
 
     private static bool SeenNearby(Vector3 eye, Vector3 head)
     {

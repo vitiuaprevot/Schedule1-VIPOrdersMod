@@ -77,6 +77,8 @@ public static class Voices
 
     public static Voice Get(string id) => Regulars.FirstOrDefault(v => v.Id == id) ?? Stranger;
 
+    public static bool IsClient(string id) => id == Stranger.Id || Regulars.Any(v => v.Id == id);
+
     /// <summary>A regular half the time, but never the one who ordered last.</summary>
     public static Voice Pick(Random rng, string? lastRegular)
     {

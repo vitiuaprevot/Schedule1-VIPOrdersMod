@@ -13,7 +13,7 @@ internal sealed class CrewLink : IDisposable
     private readonly string _version;
     private SteamNetworkClient? _client;
     private HostSyncVar<string>? _order, _result;
-    private ClientSyncVar<string>? _request, _reply, _versions;
+    private ClientSyncVar<string>? _request, _reply, _callOut, _versions;
     private bool _announced;
 
     public CrewLink(string version) => _version = version;
@@ -31,6 +31,7 @@ internal sealed class CrewLink : IDisposable
             _result = client.CreateHostSyncVar("Result", "", options);
             _request = client.CreateClientSyncVar("Request", "", options);
             _reply = client.CreateClientSyncVar("Reply", "", options);
+            _callOut = client.CreateClientSyncVar("CallOut", "", options);
             _versions = client.CreateClientSyncVar("Version", "", options);
             _client = client;
         }
@@ -45,6 +46,7 @@ internal sealed class CrewLink : IDisposable
         _result!.Refresh();
         _request!.Refresh();
         _reply!.Refresh();
+        _callOut!.Refresh();
         _versions!.Refresh();
     }
 
@@ -54,6 +56,9 @@ internal sealed class CrewLink : IDisposable
 
     public string MyReply { set { if (InCrew) _reply!.Value = value; } }
 
+    public string MyCallOut { set { if (InCrew) _callOut!.Value = value; } }
+
+    public IEnumerable<string> CallOuts => All(_callOut);
     public IEnumerable<string> Requests => All(_request);
     public IEnumerable<string> Replies => All(_reply);
 

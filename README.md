@@ -4,7 +4,7 @@ A mod for [Schedule I](https://store.steampowered.com/app/3164500/Schedule_I/) w
 
 This is an unofficial fan-made mod. It isn't made or supported by the game's developer.
 
-**Status: 0.9.1 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers and tails are in. It's been tested in the game by one player. Co-op hasn't been tried yet, so back up your saves first.
+**Status: 0.9.2 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers and tails are in. It's been tested in the game by one player, apart from pointing people out, which is new. Co-op hasn't been tried yet, so back up your saves first.
 
 ## How it works
 
@@ -14,6 +14,7 @@ This is an unofficial fan-made mod. It isn't made or supported by the game's dev
 - **Five levels:** finish two orders to go up one, for harder orders and better pay. Miss a deadline and you drop one. You both get a message when it changes. Passing is free.
 - **Is this client legit?** About 1 in 5 is an undercover cop, but never in your first two orders or twice in a row. Their texts sometimes sound wrong, and you can ask one question before accepting, but real clients can sound odd too.
 - **Look around before you hand over.** Every cop has one or two officers waiting 15 to 35 metres away, standing still. Hand it over anyway and they run in after whoever did.
+- **Spotted someone?** Look at them and press **G**. You both get a pop-up with how far and which way they are from the client, and a marker on the map for two minutes. It works on anyone, so you still have to decide if they're trouble.
 - **Or a robber:** about 1 in 10 clients has someone out of uniform waiting nearby. Hand it over and they attack. Knock them out within 90 seconds and you get your product back, but they get away if you run too far, get arrested or go down. Knock them out first and the client leaves, at no cost.
 - **Watch your back:** after some real deals, someone follows the seller. Get far away to lose them. Lead them to a property you own and your next three orders are twice as likely to be cops.
 - **Call it off** by text if you don't like it. That's free if it was a cop or a robber, but counts as a missed deadline if the client was real. They'll tell you which.
@@ -47,6 +48,7 @@ Start the game once with the mod, close it, and open `UserData\MelonPreferences.
 - `TestKeys` (normally `false`): the keys above, for the host
 - `MapMarker` (normally `true`): shows the meetup on your map
 - `Reminders` (normally `true`): says when you're carrying the whole order, and when it's the last day
+- `CallOutKey` (normally `G`): the key for pointing someone out. `None` turns it off
 
 Saves are in `%USERPROFILE%\AppData\LocalLow\TVGS\Schedule I\Saves`.
 

@@ -414,6 +414,30 @@ foreach (var (title, text) in popups) Check($"\"{title}: {text}\" fits", title.L
 Check("a reminder says who it's about", Popups.Carrying("Otis").Title == "Otis" && Popups.LastDay("Otis").Title == "Otis");
 Check("a level change says which way", Popups.Level(1, 2).Text == "Up to level 2" && Popups.Level(5, 4).Text == "Down to level 4");
 
+// Call-outs
+Seen See(int i, float metres, float off, bool clear = true) => new(i, metres, off, clear);
+Check("calls out whoever is closest to the crosshair", Aim.Pick([See(1, 20, 2f), See(2, 30, 0.5f), See(3, 5, 4f)]) == 2);
+Check("not someone behind a wall", Aim.Pick([See(1, 20, 0f, false)]) == null);
+Check("not someone too far away to make out", Aim.Pick([See(1, 71, 0f)]) == null && Aim.Pick([See(1, 69, 0f)]) == 1);
+Check("someone close up is a bigger target", Aim.Pick([See(1, 2, 12f)]) == 1 && Aim.Pick([See(1, 40, 12f)]) == null);
+Check("nobody there", Aim.Pick([]) == null);
+var call = new CallOut("c1", "Bob | \"B\"", true, -11.5f, 0.06f, 34.57f);
+Check("a call-out survives the trip", Wire.ReadCallOut(Wire.Write(call)) is { } c1 && c1.Id == "c1" && c1.Caller == call.Caller && c1.Cop && MathF.Abs(c1.X - call.X) < 0.02f && MathF.Abs(c1.Y - call.Y) < 0.02f && MathF.Abs(c1.Z - call.Z) < 0.02f);
+var culture = System.Globalization.CultureInfo.CurrentCulture;
+System.Globalization.CultureInfo.CurrentCulture = new("de-DE");
+Check("whatever language the computer uses", Wire.ReadCallOut(Wire.Write(call)) is { } c2 && MathF.Abs(c2.X + 11.5f) < 0.02f);
+System.Globalization.CultureInfo.CurrentCulture = culture;
+Check("junk call-outs are ignored", Wire.ReadCallOut("") == null && Wire.ReadCallOut("c|b|1|x|0|0") == null);
+Check("says how far and which way from the client", Popups.CalledOut(true, 16f, 16f) == ("Near the client", "Cop, 23 m NE") && Popups.CalledOut(false, -20f, 0f) == ("Near the client", "Someone, 20 m W") && Popups.CalledOut(false, 1f, -20f).Text == "Someone, 20 m S");
+Check("away from any client it points to the map", Popups.CalledOut(true, 90f, 0f) == ("Look out", "Cop, on your map") && Popups.CalledOut(false, null, null) == ("Look out", "Someone, on your map"));
+bool fits = true;
+for (int a = 0; a < 360; a += 5) for (int m = 1; m < 200; m += 7) foreach (var isCop in new[] { true, false })
+    if (Popups.CalledOut(isCop, m * MathF.Sin(a), m * MathF.Cos(a)) is var p && (p.Text.Length > 22 || p.Title.Length > 22)) fits = false;
+Check("every call-out fits in the pop-up", fits);
+var board = new CallOutBoard();
+Check("each call-out shows once", board.Add(call, 10f) && !board.Add(call, 11f));
+Check("and comes off the map after two minutes", board.Expired(129f).Count == 0 && board.Expired(131f) is ["c1"] && board.Expired(132f).Count == 0 && !board.Add(call, 133f));
+
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;
 

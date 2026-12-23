@@ -25,7 +25,7 @@ namespace VipOrders;
 /// </summary>
 public sealed class VipOrdersMod : MelonMod
 {
-    public const string Version = "0.9.1";
+    public const string Version = "0.9.2";
     private const float LeaveDistance = 30f, MoveDistance = 45f;
 
     private readonly System.Random _rng = new();
@@ -69,6 +69,8 @@ public sealed class VipOrdersMod : MelonMod
         Lookouts.Forget();
         Robber.Forget();
         Inventory.Forget();
+        CallOuts.Forget();
+        _callOutUntil = _nextCallOut = 0;
         _nudges = new();
         _levels = new();
         _pause = new();
@@ -95,6 +97,7 @@ public sealed class VipOrdersMod : MelonMod
             else if (keys.f10Key.wasPressedThisFrame) Safely("start a robbery", () => StartOrder(Test.Setup));
             if (keys.f9Key.wasPressedThisFrame) LoggerInstance.Msg($"You're at {GamePlayer.Local.transform.position:F2}.");
         }
+        if (_ready && CallOuts.Pressed && Time.unscaledTime >= _nextCallOut) Safely("call someone out", CallOut);
         if (Time.unscaledTime < _nextTick) return;
         _nextTick = Time.unscaledTime + 0.5f;
         Safely("sync", Tick);
@@ -119,6 +122,7 @@ public sealed class VipOrdersMod : MelonMod
         else GuestTick();
         if (_order is { Stage: Stage.Offered or Stage.Open } order) VipContact.Find(order.Contact)?.ConnectReplies();
         ShowMarker();
+        ReadCallOuts();
         if (_gettingBack) GetBack();
         if (_levels.Next(_order) is { } level)
             Notify(Popups.Level(level.From, level.To));
@@ -150,6 +154,36 @@ public sealed class VipOrdersMod : MelonMod
         _marked = wanted;
         if (open == null || GameFacts.Spot(open.Spot) is not { } spot) return;
         new MapPOIBuilder(MarkerId).WithLabel(Voices.Marker(open, GameFacts.NameOf)).WithPosition(spot.CustomerStandPoint.position).Build();
+    }
+
+    private float _callOutUntil, _nextCallOut;
+
+    private void CallOut()
+    {
+        _nextCallOut = Time.unscaledTime + 1f;
+        if (CallOuts.Point() is not { } call) { Notify(Popups.NobodyThere); return; }
+        ShowCallOut(call);
+        _link.MyCallOut = Wire.Write(call);
+        _callOutUntil = Time.unscaledTime + 10f;
+    }
+
+    private void ReadCallOuts()
+    {
+        foreach (var text in _link.CallOuts)
+            if (Wire.ReadCallOut(text) is { } call) ShowCallOut(call);
+        CallOuts.Tick();
+        // Not left lying around, or it would come up again for someone who joins later.
+        if (_callOutUntil == 0 || Time.unscaledTime < _callOutUntil) return;
+        _link.MyCallOut = "";
+        _callOutUntil = 0;
+    }
+
+    private void ShowCallOut(CallOut call)
+    {
+        var client = _order is { Stage: Stage.Open } order ? GameFacts.Spot(order.Spot)?.CustomerStandPoint.position : null;
+        if (CallOuts.Show(call, client) is not { } popup) return;
+        Notify(popup);
+        LoggerInstance.Msg($"{Popups.CalledOutBy(call)}: {popup.Text}.");
     }
 
     // Host

@@ -22,6 +22,14 @@ public static class Wire
 
     public static string Write(OfferReply r) => Join(Text(r.OrderId), (int)r.Word);
 
+    // In centimetres, because decimals are written differently in some languages.
+    public static string Write(CallOut c) => Join(Text(c.Id), Text(c.Caller), c.Cop ? 1 : 0, Cm(c.X), Cm(c.Y), Cm(c.Z));
+    private static int Cm(float metres) => (int)MathF.Round(metres * 100f);
+
+    public static CallOut? ReadCallOut(string? s) =>
+        Split(s, 6, out var p) && int.TryParse(p[2], out var cop) && int.TryParse(p[3], out var x) && int.TryParse(p[4], out var y) && int.TryParse(p[5], out var z)
+            ? new CallOut(Read(p[0]), Read(p[1]), cop == 1, x / 100f, y / 100f, z / 100f) : null;
+
     public static OfferReply? ReadReply(string? s) =>
         Split(s, 2, out var p) && int.TryParse(p[1], out var word) && Enum.IsDefined(typeof(Word), word) ? new OfferReply(Read(p[0]), (Word)word) : null;
 
