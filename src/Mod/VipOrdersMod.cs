@@ -34,7 +34,8 @@ public sealed class VipOrdersMod : MelonMod
     private float _waitingUntil, _nextTick;
     private int _tryAgainAt;
     private bool _inGame, _ready;
-    private VipContact? _atMeetup;
+    private readonly Meetup _meetup = new();
+    private VipContact? _lastClient;
 
     public VipOrdersMod() => _book = new OrderBook(_rng);
 
@@ -55,8 +56,9 @@ public sealed class VipOrdersMod : MelonMod
         _book.Clear();
         _lastOrders = new();
         _order = null;
-        _waitingFor = null;
-        _atMeetup = null;
+        StopWaiting();
+        _meetup.Clear();
+        _lastClient = null;
         _tryAgainAt = 0;
         _answered.Clear();
         if (_inGame) return;
@@ -179,21 +181,22 @@ public sealed class VipOrdersMod : MelonMod
     /// <summary>Brings the client to the meetup during its hours, and sends them home once nobody's close enough to see it.</summary>
     private void MoveClient(int now)
     {
+        // S1API puts its characters at their starting place a few seconds after loading, which would undo an earlier move.
+        if (!S1API.Entities.NPC.CustomNpcsReady) return;
         var order = _book.Current;
         var due = order != null && _book.Stage == Stage.Open && OrderBook.MeetingNow(order, now) ? VipContact.Find(order.Contact) : null;
-        if (_atMeetup != null && _atMeetup != due)
-        {
-            var at = _atMeetup.Position;
-            if (GamePlayer.PlayerList.ToArray().Any(p => p != null && Vector3.Distance(p.transform.position, at) < LeaveDistance)) return;
-            _atMeetup.Movement.Warp(_atMeetup.Home);
-            _atMeetup = null;
-        }
-        if (due == null || _atMeetup == due || GameFacts.Spot(order!.Spot) is not { } spot) return;
-        var stand = spot.CustomerStandPoint;
-        due.Movement.Warp(stand.position);
+        var spot = due == null ? null : GameFacts.Spot(order!.Spot);
+        if (spot == null) due = null;
+        var stand = spot?.CustomerStandPoint;
+
+        bool near = _lastClient != null && GamePlayer.PlayerList.ToArray().Any(p => p != null && Vector3.Distance(p.transform.position, _lastClient.Position) < LeaveDistance);
+        var move = _meetup.Next(due?.Voice.Id, due == null ? null : order!.Spot, near, due == null ? 0 : Vector3.Distance(due.Position, stand!.position));
+        if (move.SendHome != null && VipContact.Find(move.SendHome) is { } leaving) leaving.Movement.Warp(leaving.Home);
+        if (due != null) _lastClient = due;
+        if (!move.Bring) return;
+        due!.Movement.Warp(stand!.position);
         due.Movement.FacePoint(stand.position + stand.forward * 2f);
-        _atMeetup = due;
-        LoggerInstance.Msg($"{due.Voice.Name} is waiting at {stand.position:F1}: {spot.GetDescription()}.");
+        LoggerInstance.Msg($"{due.Voice.Name} is waiting at {stand.position:F1}: {spot!.GetDescription()}.");
     }
 
     /// <summary>Keeps the save and the other player up to date.</summary>
@@ -266,7 +269,12 @@ public sealed class VipOrdersMod : MelonMod
         StopWaiting();
         LoggerInstance.Msg($"Result for me: {result}");
         if (result.Outcome == Outcome.Refused) { _talkingTo?.Say("Not now."); return; }
-        if (!Inventory.Take(_handing!)) { LoggerInstance.Warning("The product was gone before the handover finished."); return; }
+        if (!Inventory.Take(_handing!))
+        {
+            LoggerInstance.Warning("The product was gone before the handover finished.");
+            _talkingTo?.Say("Where did it go? Deal's off.");
+            return;
+        }
         if (result.Outcome == Outcome.Paid)
         {
             Inventory.Pay(result.Pay);

@@ -181,6 +181,18 @@ for (int i = 0; i < 10000; i++)
 }
 Check($"about half are regulars ({regulars / 100}%), never the same one twice running", regulars is > 4700 and < 5300 && !repeated);
 
+// Where the client is
+
+var meetup = new Meetup();
+Check("the client comes when it's time", meetup.Next("dez", "diner", false, 90) == new Move(null, true));
+Check("and stays put", meetup.Next("dez", "diner", true, 1) == new Move(null, false));
+Check("comes back if the game moved them", meetup.Next("dez", "diner", false, 90) == new Move(null, true));
+Check("a new spot moves the same client, even with someone near", meetup.Next("dez", "docks", true, 1) == new Move(null, true));
+Check("a new client replaces the old one, even with someone near", meetup.Next("june", "docks", true, 90) == new Move("dez", true));
+Check("doesn't vanish in front of anyone", meetup.Next(null, null, true, 0) == new Move(null, false));
+Check("goes home once nobody's near", meetup.Next(null, null, false, 0) == new Move("june", false));
+Check("and only once", meetup.Next(null, null, false, 0) == new Move(null, false));
+
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;
 

@@ -4,9 +4,19 @@ A mod for [Schedule I](https://store.steampowered.com/app/3164500/Schedule_I/) w
 
 This is an unofficial fan-made mod. It isn't made or supported by the game's developer.
 
-**Status: 0.1 is a co-op test, not the real mod yet.** It has one test client, one order and one police chase, to find out whether meeting a client in person works with two players. The order, handoff and payment work solo. The police chase and co-op haven't been confirmed yet, so back up your saves first.
+**Status: 0.2 is a test version.** Orders, levels, regulars and saving are in. It hasn't been fully tested in the game yet, and co-op hasn't been confirmed, so back up your saves first.
 
-## Try the test version
+## How it works
+
+- **An order arrives by text** once or twice a week, from a regular or a stranger. It says which effects they want, which they don't, how much, the pay and how long you have. You have 12 in-game hours to answer.
+- **Every order can be made** from products and ingredients you've unlocked. Any product counts if it has the right effects, but it must be packaged and add up to the exact amount.
+- **Meet them in person** at one of the game's deal spots, any day between 4pm and midnight, until the deadline.
+- **Five levels:** finish two orders to go up one, for harder orders and better pay. Miss a deadline and you drop one. Passing is free.
+- **In co-op,** the host answers the texts, and either player can hand over the order and get paid.
+
+Your orders are kept with the host's save. Removing the mod loses only the current order and your level.
+
+## Install
 
 Everyone in the game needs the same version of all of these. You need the normal Steam version of the game (not the `alternate` beta branch).
 
@@ -15,20 +25,18 @@ Everyone in the game needs the same version of all of these. You need the normal
 3. Download [`SteamNetworkLib-IL2Cpp.dll`](https://github.com/ifBars/SteamNetworkLib/releases/tag/v1.6.0) 1.6.0, **rename it to `SteamNetworkLib.dll`**, and put it in the `UserLibs` folder (not `Mods`).
 4. Put [`VipOrders.dll`](download/VipOrders.dll) in the `Mods` folder.
 
-Then, in a loaded save, the host presses **F7** for a real client or **F8** for an undercover cop:
+The first order arrives the day after you load a save with the mod. To test it sooner, the host can press:
 
-1. A text arrives. Tap **I'm in**, and the client appears in front of the host.
-2. Either player talks to them while carrying 5 units of any packaged product.
-3. A real client pays $500. A cop takes the product, and a real officer takes their place and tries to arrest whoever handed it over.
+- **F7** for a real order at the nearest deal spot, open at any hour
+- **F8** for an undercover cop, who asks for something you're carrying (5 units, packaged)
+- **F9** to write where you're standing to the log
 
 Saves are in `%USERPROFILE%\AppData\LocalLow\TVGS\Schedule I\Saves`.
 
 ## What's planned
 
-- **Custom orders:** a client texts you the effects they want, the ones they don't, a price and a deadline.
-- **Meet in person:** you hand the order over face to face.
-- **Undercover cops:** some clients are setting you up, and their texts have small giveaways.
-- **Made for co-op:** the whole crew shares the same orders.
+- **Undercover cops** in normal orders, not only with the test key.
+- More surprises before 1.0.
 
 Pairs well with [Mix Calculator](https://github.com/vitiuaprevot/Schedule1-MixCalculatorMod), which helps you work out the mix.
 
