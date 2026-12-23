@@ -5,6 +5,7 @@ using Il2CppFishNet;
 using Il2CppScheduleOne.Persistence;
 using MelonLoader;
 using S1API.GameTime;
+using S1API.Map;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using VipOrders.Core;
@@ -21,7 +22,7 @@ namespace VipOrders;
 /// </summary>
 public sealed class VipOrdersMod : MelonMod
 {
-    public const string Version = "0.2.3";
+    public const string Version = "0.2.4";
     private const float LeaveDistance = 30f;
 
     private readonly System.Random _rng = new();
@@ -60,6 +61,7 @@ public sealed class VipOrdersMod : MelonMod
         ClearReply();
         _meetup.Clear();
         _lastClient = null;
+        _marked = null;
         _tryAgainAt = 0;
         _answered.Clear();
         if (_inGame) return;
@@ -93,6 +95,22 @@ public sealed class VipOrdersMod : MelonMod
         if (IsHost) HostTick();
         else GuestTick();
         if (_order is { Stage: Stage.Offered } offer) VipContact.Find(offer.Contact)?.ConnectReplies();
+        ShowMarker();
+    }
+
+    private const string MarkerId = "vip_orders_meetup";
+    private string? _marked;
+
+    /// <summary>Marks the meetup on this player's map while the order is on.</summary>
+    private void ShowMarker()
+    {
+        var open = _order is { Stage: Stage.Open } ? _order : null;
+        var wanted = open == null ? null : $"{open.Id} {open.Spot}";
+        if (_marked == wanted) return;
+        MapPOIManager.Remove(MarkerId);
+        _marked = wanted;
+        if (open == null || GameFacts.Spot(open.Spot) is not { } spot) return;
+        new MapPOIBuilder(MarkerId).WithLabel(Voices.Marker(open, GameFacts.NameOf)).WithPosition(spot.CustomerStandPoint.position).Build();
     }
 
     // Host

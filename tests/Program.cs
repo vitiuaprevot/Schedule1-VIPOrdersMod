@@ -230,6 +230,11 @@ var shelf = new FakeKitchen(new() { ["sour"] = ["wired"], ["kush"] = ["calm"] },
 Check("an easy order needs no mixing", OrderMaker.Easy(shelf, "calm") is { Wanted: ["calm"], Banned: [], Amount: 5, Product: "kush", Ingredients: [], Pay: > 0 });
 Check("but only if they have the product", OrderMaker.Easy(shelf, "sleepy") == null);
 
+// Map marker
+
+Check("the marker says who and what", Voices.Marker(fussy with { Contact = "vip_priya" }, Shown) == "Priya: 5 x Energizing, no Toxic");
+Check("a stranger's marker too", Voices.Marker(fussy with { Contact = Voices.Stranger.Id, Banned = [] }, Shown) == "Unknown Number: 5 x Energizing");
+
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;
 

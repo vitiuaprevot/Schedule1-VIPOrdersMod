@@ -79,4 +79,9 @@ public static class Voices
         var list = names.ToList();
         return list.Count < 2 ? string.Concat(list) : $"{string.Join(", ", list.Take(list.Count - 1))} {word} {list[^1]}";
     }
+
+    /// <summary>The label on the meetup's map marker.</summary>
+    public static string Marker(SharedOrder order, Func<string, string> effectName) =>
+        $"{Get(order.Contact).Name}: {order.Amount} x {string.Join(" + ", order.Wanted.Select(effectName))}"
+        + string.Concat(order.Banned.Select(b => $", no {effectName(b)}"));
 }
