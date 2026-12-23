@@ -215,6 +215,15 @@ var yes = new OfferReply("o|1", true);
 Check("every leftover text gets told", Offered() is var other && other.Reply("", true, soon) == Answered.TooLate && other.Reply("", true, soon) == Answered.TooLate);
 Check("replies survive the trip", Wire.ReadReply(Wire.Write(yes)) == yes && Wire.ReadReply("") == null && Wire.ReadReply("a|maybe") == null);
 
+// What the client says when they won't take it
+
+var fussy = SharedOrder.From(Make() with { Wanted = new[] { "energizing" }, Banned = new[] { "toxic" }, Amount = 5 }, Stage.Open);
+string Shown(string id) => char.ToUpper(id[0]) + id[1..];
+Check("nothing packaged", Refusal.Say(fussy, 0, 0, Shown) == "I don't see anything packaged. I need 5 units with Energizing and no Toxic.");
+Check("wrong product", Refusal.Say(fussy, 20, 0, Shown) == "That's not what I asked for. I need 5 units with Energizing and no Toxic.");
+Check("not enough", Refusal.Say(fussy, 20, 3, Shown) == "You've only got 3 of what I want. I need 5.");
+Check("can't make the exact amount", Refusal.Say(fussy, 20, 20, Shown) == "I need exactly 5, and I'm not splitting your packages.");
+
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;
 

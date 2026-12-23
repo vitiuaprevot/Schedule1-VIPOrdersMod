@@ -18,8 +18,15 @@ internal static class Inventory
         return Choose(slots, order.Amount)?.Select(p => slots[p.Slot].ItemInstance.ID).Distinct().ToArray();
     }
 
-    /// <summary>True if the player has anything packaged that fits the order, however little.</summary>
-    public static bool HasAny(SharedOrder order) => Suitable(order).Count > 0;
+    /// <summary>What the client says about the player's packaged product when they won't take it.</summary>
+    public static string WhyNot(SharedOrder order) =>
+        Refusal.Say(order, Units(Packaged()), Units(Suitable(order)), GameFacts.NameOf);
+
+    /// <summary>Everything packaged the player is carrying, for the log.</summary>
+    public static string Describe() => string.Join("; ", Packaged().Select(s =>
+        $"{Units(new List<ItemSlot> { s })} x {s.ItemInstance.ID} [{string.Join(", ", GameFacts.EffectsOf(s.ItemInstance.ID) ?? new[] { "unknown product" })}]"));
+
+    private static int Units(List<ItemSlot> slots) => slots.Sum(s => s.ItemInstance.Cast<ProductItemInstance>().Amount * s.Quantity);
 
     public static bool Take(SharedOrder order)
     {

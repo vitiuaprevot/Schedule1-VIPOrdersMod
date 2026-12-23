@@ -76,6 +76,20 @@ internal sealed class GameFacts : IKitchen
         return null;
     }
 
+    /// <summary>An effect's name on screen, on either player's game.</summary>
+    public static string NameOf(string effectId)
+    {
+        foreach (var product in ProductManager.Instance.AllProducts)
+            if (product != null)
+                foreach (var effect in product.Properties)
+                    if (effect.ID == effectId) return effect.Name;
+        foreach (var item in ProductManager.Instance.ValidMixIngredients)
+            if (item != null && item.Properties != null)
+                foreach (var effect in item.Properties)
+                    if (effect.ID == effectId) return effect.Name;
+        return effectId;
+    }
+
     /// <summary>The id of a deal location in an unlocked area: random, or the one nearest to a point.</summary>
     public static string? PickSpot(System.Random rng, Vector3? near = null)
     {

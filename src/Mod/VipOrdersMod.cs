@@ -21,7 +21,7 @@ namespace VipOrders;
 /// </summary>
 public sealed class VipOrdersMod : MelonMod
 {
-    public const string Version = "0.2.1";
+    public const string Version = "0.2.2";
     private const float LeaveDistance = 30f;
 
     private readonly System.Random _rng = new();
@@ -269,10 +269,17 @@ public sealed class VipOrdersMod : MelonMod
     private void AskToHandOver(VipContact contact)
     {
         if (_waitingFor != null) return;
-        if (_order is not { Stage: Stage.Open } order || order.Contact != contact.Voice.Id) { contact.Say("I'm not waiting on anything."); return; }
+        if (_order is not { Stage: Stage.Open } order || order.Contact != contact.Voice.Id)
+        {
+            LoggerInstance.Msg($"{contact.Voice.Name} isn't waiting on anything. Order: {_order?.Stage} from {_order?.Contact}.");
+            contact.Say("I'm not waiting on anything.");
+            return;
+        }
         if (Inventory.Pick(order) is not { } products)
         {
-            contact.Say(Inventory.HasAny(order) ? $"I need exactly {order.Amount} units, packaged." : "That's not what I asked for.");
+            var why = Inventory.WhyNot(order);
+            LoggerInstance.Msg($"{contact.Voice.Name} won't take it: {why} Carrying: {Inventory.Describe()}");
+            contact.Say(why);
             return;
         }
         _talkingTo = contact;

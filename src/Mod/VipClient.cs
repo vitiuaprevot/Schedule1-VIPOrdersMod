@@ -59,9 +59,8 @@ public abstract class VipContact : NPC
         Appearance.Build();
         Dialogue.BuildAndRegisterContainer(Talk, c => c
             .AddNode("ENTRY", "You got what I asked for?", choices => choices
-                .Add("VIP_HAND_OVER", "Here's your order.", "VIP_CHECK")
-                .Add("VIP_LEAVE", "Not yet."))
-            .AddNode("VIP_CHECK", "Let me take a look..."));
+                .Add("VIP_HAND_OVER", "Here's your order.")
+                .Add("VIP_LEAVE", "Not yet.")));
         Dialogue.OnChoiceSelected("VIP_HAND_OVER", () => HandoverChosen?.Invoke(this));
         Dialogue.UseContainerOnInteract(Talk);
     }
@@ -86,7 +85,19 @@ public abstract class VipContact : NPC
         }
     }
 
-    internal void Say(string text) => Dialogue.ShowWorldText(text, 5f);
+    internal void Say(string text) => MelonLoader.MelonCoroutines.Start(SayOnceFree(text));
+
+    // Spoken lines can't be read behind the conversation box, so wait for it to close.
+    private System.Collections.IEnumerator SayOnceFree(string text)
+    {
+        for (float waited = 0; waited < 3f; waited += Time.unscaledDeltaTime)
+        {
+            yield return null;
+            if (gameObject == null) yield break;
+            if (waited > 0.25f && !Dialogue.IsDialogueInProgress) break;
+        }
+        Dialogue.ShowWorldText(text, 8f);
+    }
 
     internal void TextOffer(string text) => SendTextMessage(text, new[]
     {
