@@ -130,6 +130,14 @@ public sealed class Party
         return true;
     }
 
+    /// <summary>Makes room for the next test. False if there's no test party going.</summary>
+    public bool DropTest(int now)
+    {
+        if (!Going || !State.Test) return false;
+        End(now);
+        return true;
+    }
+
     /// <summary>How many officers come by.</summary>
     /// <param name="cops">See <see cref="Rat.Cops"/>.</param>
     public static int Visits(double cops, bool ratIsHere) => cops < 1 ? 1 : ratIsHere ? 3 : 2;

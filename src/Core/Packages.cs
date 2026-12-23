@@ -31,4 +31,7 @@ public static class Packages
         }
         return best[need];
     }
+
+    /// <summary>How much each guest at a test party wants, so that the host can serve them: two baggies, or one of the smallest package they carry.</summary>
+    public static int ForTest(IReadOnlyCollection<int> sizes) => sizes.Count == 0 || sizes.Min() == 1 ? 2 : sizes.Min();
 }

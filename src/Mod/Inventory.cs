@@ -66,6 +66,10 @@ internal static class Inventory
     public static string? AnyEffect() =>
         Packaged().Select(s => GameFacts.EffectsOf(s.ItemInstance.ID)?.FirstOrDefault()).FirstOrDefault(e => e != null);
 
+    /// <summary>The package sizes of everything carried with this effect.</summary>
+    public static int[] SizesWith(string effect) => Packaged().Where(s => GameFacts.EffectsOf(s.ItemInstance.ID)?.Contains(effect) == true)
+        .Select(s => s.ItemInstance.Cast<ProductItemInstance>().Amount).ToArray();
+
     private static List<Stack>? Choose(List<ItemSlot> slots, int units) => Packages.Pick(
         slots.Select((s, i) => new Stack(i, s.ItemInstance.Cast<ProductItemInstance>().Amount, s.Quantity)), units);
 

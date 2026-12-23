@@ -4,7 +4,7 @@ A mod for [Schedule I](https://store.steampowered.com/app/3164500/Schedule_I/) w
 
 This is an unofficial fan-made mod. It isn't made or supported by the game's developer.
 
-**Status: 0.11.0 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers, tails, two-person jobs, the rat and parties are in. It's been tested in the game with one player. Parties are the newest part and may still change. Co-op hasn't been tried with two real players yet, so back up your saves first. **Co-op didn't work in any version before 0.10.0,** so everyone needs this one.
+**Status: 0.11.1 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers, tails, two-person jobs, the rat and parties are in. It's been tested in the game with one player. Parties are the newest part and may still change. Co-op hasn't been tried with two real players yet, so back up your saves first. **Co-op didn't work in any version before 0.10.0,** so everyone needs this one.
 
 ## How it works
 
@@ -43,7 +43,7 @@ Everyone in the game needs the same version of all of these. If your VIP Orders 
 
 Versions before 0.10.0 also needed `SteamNetworkLib.dll` in `UserLibs`. This one doesn't.
 
-The first order arrives the day after you load a save with the mod. To test it sooner, turn on `TestKeys` (see Settings) and the host can press these. Test orders pay out, but don't change your level or delay real orders:
+The first order arrives the day after you load a save with the mod. To test it sooner, turn on `TestKeys` (see Settings) and the host can press these. Test orders pay out, but don't change your level or delay real orders. Each key replaces the last test, but never a real order:
 
 - **F6** to jump to the client once you've said yes, or to the robber during a fight, and **Shift+F6** to knock the robber out
 - **F7** for an easy order: 5 units with Calming, which OG Kush already has. The client waits at the nearest deal spot, at any hour
@@ -51,7 +51,7 @@ The first order arrives the day after you load a save with the mod. To test it s
 - **F8** for an undercover cop, who asks for something you're carrying (5 units, packaged). **Shift+F8** for one who changes the meeting place
 - **F10** for a robber, who also asks for something you're carrying. **Shift+F10** to be followed
 - **F5** for a two-person job, which you can do alone by pressing **F6** to jump between the clients. **Shift+F5** for one where one of the clients is bad
-- **Ctrl+F5** for a party, starting now at the nearest deal spot. Each guest wants 2 units of something you're carrying, so bring 8, packaged. Do this one between 4pm and 9pm too
+- **Ctrl+F5** for a party, starting now at the nearest deal spot. Each guest wants 2 units of something you're carrying, or a jar if you only have jars, so bring 8 baggies or 4 jars. Do this one between 4pm and 9pm too
 - **F11** to make a regular the rat, and get a text about it. **Shift+F11** for a fake meetup with the rat, starting now, and **Ctrl+F11** for one with someone innocent. Then **F6** takes you to a place to watch from. Do these between 4pm and 9pm, because of the police curfew
 - **F9** to write where you're standing to the log, and **Shift+F9** to go to someone who's hiding
 
@@ -68,6 +68,7 @@ Saves are in `%USERPROFILE%\AppData\LocalLow\TVGS\Schedule I\Saves`.
 
 ## What changed
 
+- **0.11.1:** a test key now replaces the last test instead of doing nothing, and a pop-up says why when it can't. The test party also works if you only carry jars.
 - **0.11.0:** parties, as a first version. Fixed: after loading a save, reply buttons could also show up in the Unknown Number's chat, where they did nothing.
 - **0.10.0:** the rat. Fixed: co-op never connected, so the other player saw no orders. The mod now uses the game's own lobby and no longer needs SteamNetworkLib. Clients no longer ask for an order when there isn't one.
 - **0.9.5:** asking for more money, rush orders, trust and warnings from regulars. Fixed: a client whose order you'd called off could stay in the way of the next one at the same place.

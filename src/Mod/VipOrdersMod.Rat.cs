@@ -154,7 +154,7 @@ public sealed partial class VipOrdersMod
 
     private void StartRat(RatTest test)
     {
-        if (OrderGoing) { LoggerInstance.Msg("There's an order or a party going. Finish it first."); return; }
+        if (!MakeRoom()) return;
         var ids = Voices.Regulars.Select(v => v.Id).Where(id => id != _rat.State.Agent).ToArray();
         if (_rat.Bait != null || !_testRat || _rat.Who == null || _rat.Caught)
         {
@@ -164,6 +164,7 @@ public sealed partial class VipOrdersMod
         }
         var rat = _rat.Who!;
         LoggerInstance.Msg($"Test: {Voices.Get(rat).Name} is the rat. Fake meetups start straight away. Do them before 9pm: after that there's a curfew.");
+        Notify(Popups.TestRat(Voices.Get(rat).Name));
         if (test == RatTest.Plant)
         {
             if (_rat.Gossip(_rng, ids, true) is { } rumour) VipContact.Find(rumour.Teller)?.TextOnly(Voices.Gossip(rumour.Teller, rumour.Suspect, _rng));

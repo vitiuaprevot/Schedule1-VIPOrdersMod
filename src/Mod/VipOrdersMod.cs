@@ -25,7 +25,7 @@ namespace VipOrders;
 /// </summary>
 public sealed partial class VipOrdersMod : MelonMod
 {
-    public const string Version = "0.11.0";
+    public const string Version = "0.11.1";
     private const float LeaveDistance = 30f, MoveDistance = 45f;
 
     private readonly System.Random _rng = new();
@@ -92,17 +92,17 @@ public sealed partial class VipOrdersMod : MelonMod
         if (!_inGame || GamePlayer.Local == null) return;
         if (Settings.TestKeys && _ready && IsHost && Keyboard.current is { } keys)
         {
-            if (keys.f6Key.wasPressedThisFrame && keys.shiftKey.isPressed) Safely("knock the robber out", () => LoggerInstance.Msg(Robber.KnockOut() ? "Knocked the robber out." : "There's no robber."));
+            if (keys.f6Key.wasPressedThisFrame && keys.shiftKey.isPressed) Safely("knock the robber out", () => { if (!Robber.KnockOut()) Notify(Popups.NoRobber); });
             else if (keys.f6Key.wasPressedThisFrame) Safely("go to the client", GoToClient);
-            if (keys.f5Key.wasPressedThisFrame) Safely("start a job", () => { if (keys.ctrlKey.isPressed) StartParty(true); else StartOrder(keys.shiftKey.isPressed ? Test.BadJob : Test.Job); });
+            if (keys.f5Key.wasPressedThisFrame) Safely("start a job", () => { if (keys.ctrlKey.isPressed) { if (MakeRoom() && !StartParty(true)) Notify(Popups.CantYet); } else StartOrder(keys.shiftKey.isPressed ? Test.BadJob : Test.Job); });
             if (keys.f7Key.wasPressedThisFrame) Safely("start an order", () => StartOrder(keys.ctrlKey.isPressed ? Test.Rush : keys.shiftKey.isPressed ? Test.Real : Test.Easy));
             if (keys.f8Key.wasPressedThisFrame) Safely("start a cop order", () => StartOrder(keys.shiftKey.isPressed ? Test.MovingSting : Test.Sting));
-            if (keys.f10Key.wasPressedThisFrame && keys.shiftKey.isPressed) Safely("start a tail", () => { Hideouts.Tell = true; VipTail.Follow(GamePlayer.Local, Voices.Stranger.Id); });
+            if (keys.f10Key.wasPressedThisFrame && keys.shiftKey.isPressed) Safely("start a tail", () => { Hideouts.Tell = true; VipTail.Follow(GamePlayer.Local, Voices.Stranger.Id); Notify(Popups.Followed); });
             else if (keys.f10Key.wasPressedThisFrame) Safely("start a robbery", () => StartOrder(Test.Setup));
             if (keys.f11Key.wasPressedThisFrame) Safely("start a rat", () => StartRat(keys.shiftKey.isPressed ? RatTest.BaitRat : keys.ctrlKey.isPressed ? RatTest.BaitOther : RatTest.Plant));
             if (keys.f9Key.wasPressedThisFrame && keys.shiftKey.isPressed) Safely("go to someone hiding", () =>
             {
-                if ((Lookouts.Body ?? Robber.Hiding) is not { } hider) { LoggerInstance.Msg("Nobody's hiding."); return; }
+                if ((Lookouts.Body ?? Robber.Hiding) is not { } hider) { Notify(Popups.NobodyHiding); return; }
                 FaceTo(hider, 5f);
             });
             else if (keys.f9Key.wasPressedThisFrame) LoggerInstance.Msg($"You're at {GamePlayer.Local.transform.position:F2}.");
@@ -284,7 +284,7 @@ public sealed partial class VipOrdersMod : MelonMod
         // The nearest, or a job's other client if you're already at that one.
         var here = GamePlayer.Local.transform.position;
         var stands = Meetups().OrderBy(m => Vector3.Distance(m.position, here)).ToList();
-        if (stands.Count == 0) { LoggerInstance.Msg("Nobody's waiting on you."); return; }
+        if (stands.Count == 0) { Notify(_book.Stage == Stage.Offered ? Popups.AnswerFirst : Popups.NobodyWaiting); return; }
         var stand = stands.FirstOrDefault(m => Vector3.Distance(m.position, here) > 10f) ?? stands[0];
         if (_rat.Waiting(GameFacts.Now)) GoToStakeout(stand);
         else FaceTo(stand);
@@ -295,18 +295,45 @@ public sealed partial class VipOrdersMod : MelonMod
 
     private enum Test { No, Easy, Real, Sting, MovingSting, Setup, Job, BadJob, Rush }
 
+    /// <summary>For the test keys: ends the last test, so a new one can start. A real order, party or fake meetup stays, and a pop-up says so.</summary>
+    private bool MakeRoom()
+    {
+        int now = GameFacts.Now;
+        bool real = _book.Stage is Stage.Offered or Stage.Open && !_book.Current!.AnyTime || _party.Going && !_party.State.Test || _rat.Bait is { AnyTime: false } || Robber.Fighting;
+        if (real)
+        {
+            LoggerInstance.Msg("There's a real order, party or fake meetup going, or a robber. Finish that first.");
+            Notify(Popups.FinishFirst);
+            return false;
+        }
+        var last = _book.Current;
+        if (_book.DropTest(now))
+        {
+            foreach (var drop in last!.Drops()) VipContact.Find(drop.Contact)?.TextEnd(null);
+            Lookouts.Release();
+            Robber.Leave();
+            _hidFor = null;
+        }
+        if (_party.DropTest(now)) CloseDoor();
+        if (_rat.Bait != null)
+        {
+            _rat.DropBait();
+            SendPoliceHome();
+        }
+        return true;
+    }
+
     private void StartOrder(Test test)
     {
         bool testing = test != Test.No, trap = test is Test.Sting or Test.MovingSting or Test.Setup or Test.BadJob;
         if (_link.VersionProblem() is { } problem)
         {
             if (testing || problem != _lastProblem) LoggerInstance.Warning(problem);
+            if (testing) Notify(Popups.CantYet);
             _lastProblem = problem;
             return;
         }
-        if (OrderGoing) { LoggerInstance.Msg("There's already an order or a party going."); return; }
-        if (_rat.Bait != null) { if (testing) LoggerInstance.Msg("There's a fake meetup set."); return; }
-        if (Robber.Fighting) { if (testing) LoggerInstance.Msg("Deal with the robber first."); return; }
+        if (testing ? !MakeRoom() : OrderGoing || _rat.Bait != null || Robber.Fighting) return;
         int now = GameFacts.Now;
         _tryAgainAt = now + OrderBook.Day;
         if (!testing) _rat.MaybeStart(_rng, now, Suspects());
@@ -320,6 +347,7 @@ public sealed partial class VipOrdersMod : MelonMod
         if (recipe == null || spot == null || contact == null)
         {
             LoggerInstance.Warning($"Can't make an order yet (mix: {recipe != null}, place: {spot != null}, client: {contact != null}).");
+            if (testing) Notify(Popups.CantYet);
             return;
         }
         if (test is Test.Easy or Test.Job) recipe = OrderMaker.Easy(kitchen, "calming") ?? recipe;

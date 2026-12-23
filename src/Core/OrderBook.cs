@@ -88,6 +88,14 @@ public sealed class OrderBook
         return true;
     }
 
+    /// <summary>Makes room for the next test. False if there's no test order going.</summary>
+    public bool DropTest(int now)
+    {
+        if (Stage is not (Stage.Offered or Stage.Open) || !Current!.AnyTime) return false;
+        End(now);
+        return true;
+    }
+
     /// <summary>Call often. Ends an order whose time is up, and says so once.</summary>
     public Change PassTime(int now)
     {

@@ -747,6 +747,17 @@ Check("the invitation says it all", everyone.Where(v => v != Voices.Stranger).Al
 Check("a test party is tonight", Has(Voices.Invite("vip_dez", true, "The Docks", four, x => x), "now") && !Has(Voices.Invite("vip_dez", true, "The Docks", four, x => x), "tomorrow"));
 Check("the place starts with a capital after a full stop", Has(Voices.Invite("vip_dez", false, "x", four, x => x), "x") && Voices.Invite("vip_dez", false, "behind the bank", four, x => x).Contains("! Behind the bank.") && Voices.Invite("vip_priya", false, "behind the bank", four, x => x).Contains(": behind the bank.") && Voices.Invite(Voices.Regulars.First(v => v.Name == "Marlow").Id, false, "behind the bank", four, x => x).Contains(". behind the bank."));
 Check("everyone has party talk", everyone.Where(v => v != Voices.Stranger).All(v => new[] { Voices.PartyOn(v.Id), Voices.PartyThanks(v.Id), Voices.PartyMissed(v.Id), Voices.PartyRaided(v.Id), Voices.MyTurn(v.Id, ["calming"], x => x) }.All(t => t.Length > 8 && !t.Contains('{') && (v.Name != "Marlow" || t == t.ToLowerInvariant()))));
+OrderBook Holding(bool testOrder, bool accepted) { var b = new OrderBook(new Random(1)); b.PassTime(0); b.Offer(Make(anyTime: testOrder)); if (accepted) b.Accept("o1", 600); return b; }
+var (waitingTest, openTest, waitingReal, openReal) = (Holding(true, false), Holding(true, true), Holding(false, false), Holding(false, true));
+int plannedT = openTest.NextOfferAt;
+Check("a new test clears the last test order", waitingTest.DropTest(700) && openTest.DropTest(700) && waitingTest.Stage == Stage.Done && openTest.Stage == Stage.Done);
+Check("that costs nothing and moves no real order", openTest.Progress == Progress.Start && openTest.NextOfferAt == plannedT);
+Check("a real order stays", !waitingReal.DropTest(700) && !openReal.DropTest(700) && waitingReal.Stage == Stage.Offered && openReal.Stage == Stage.Open);
+Check("nothing to clear", !new OrderBook(new Random(1)).DropTest(0));
+var (testP, realP) = (Invited(true), Invited());
+Check("a new test clears the last test party, never a real one", testP.DropTest(700) && !testP.Going && !realP.DropTest(700) && realP.Going);
+Check("a test guest wants what the packages add up to", Packages.ForTest([5]) == 5 && Packages.ForTest([20, 5]) == 5 && Packages.ForTest([1, 5]) == 2 && Packages.ForTest([]) == 2);
+Check("test key pop-ups fit", new[] { Popups.FinishFirst, Popups.AnswerFirst, Popups.NobodyWaiting, Popups.NobodyHiding, Popups.NoRobber, Popups.Followed, Popups.CantYet, Popups.TestRat("Marlow") }.All(p => p.Text.Length <= 22 && p.Title.Length <= 22));
 Check("party pop-ups fit", new[] { Popups.PartyStarted("Marlow"), Popups.WantsOrder("Marlow"), Popups.CopComing, Popups.CopLeft, Popups.Raid }.All(p => p.Text.Length <= 22 && p.Title.Length <= 22));
 Check("a share of an order costs its share", OrderMaker.Share(new Recipe(["a"], [], 10, 500, 3, "p", []), 3) is { Amount: 3, Pay: 150 });
 

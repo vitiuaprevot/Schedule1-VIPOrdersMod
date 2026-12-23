@@ -38,11 +38,6 @@ public sealed partial class VipOrdersMod
     /// <returns>False if it can't be done now.</returns>
     private bool StartParty(bool test)
     {
-        if (test && (OrderGoing || _rat.Bait != null || Robber.Fighting))
-        {
-            LoggerInstance.Msg("There's something else going: an order, a party, a fake meetup or a robber.");
-            return false;
-        }
         int now = GameFacts.Now;
         var coming = Around(test).OrderBy(_ => _rng.Next()).Take(Party.MostGuests).ToList();
         var spot = GameFacts.PickSpot(_rng, test ? PlayerPosition : null);
@@ -79,7 +74,7 @@ public sealed partial class VipOrdersMod
         {
             var easy = OrderMaker.Easy(kitchen, "calming") ?? OrderMaker.Make(kitchen, Levels.Get(1), _rng);
             if (easy != null && Inventory.AnyEffect() is { } carried) easy = easy with { Wanted = new[] { carried }, Banned = Array.Empty<string>() };
-            return easy == null ? null : OrderMaker.Share(easy, 2);
+            return easy == null ? null : OrderMaker.Share(easy, Packages.ForTest(Inventory.SizesWith(easy.Wanted[0])));
         }
         Recipe? wish = null;
         for (int i = 0; i < 10; i++)

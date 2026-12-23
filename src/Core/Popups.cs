@@ -25,6 +25,10 @@ public static class Popups
     public static (string Title, string Text) WantsOrder(string name) => ("Party", $"{name} wants an order");
     public static readonly (string Title, string Text) CopComing = ("Watch the door", "A cop is coming over"), CopLeft = ("Party", "The cop walked off"), Raid = ("Police raid", "Get out of there!");
 
+    public static readonly (string Title, string Text) FinishFirst = ("Test key", "Finish the real one"), AnswerFirst = ("Test key", "Say yes by text first"), NobodyWaiting = ("Test key", "Nobody's waiting"),
+        NobodyHiding = ("Test key", "Nobody's hiding"), NoRobber = ("Test key", "There's no robber"), Followed = ("Test key", "Someone's behind you"), CantYet = ("Test key", "Can't do that yet");
+    public static (string Title, string Text) TestRat(string name) => ("Test key", $"{name} is the rat");
+
     private const float NearClient = 60f;
     private static readonly string[] Ways = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
 
