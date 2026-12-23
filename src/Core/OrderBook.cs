@@ -29,6 +29,9 @@ public sealed record Order(string Id, string Contact, string[] Wanted, string[] 
     /// <summary>The bad client, or null. There's never more than one.</summary>
     public Drop? Trap() => Drops().FirstOrDefault(d => d.Kind != Kind.Real);
 
+    /// <summary>Who texts at the end: a bad client gives themselves away.</summary>
+    public string Speaker => Trap()?.Contact ?? Contact;
+
     /// <summary>What's left once one of a job's two clients is gone.</summary>
     public Order Without(string contact) => Partner is { } other && contact == Contact
         ? this with { Contact = other.Contact, Spot = other.Spot, Kind = other.Kind, Partner = null }

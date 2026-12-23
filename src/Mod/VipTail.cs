@@ -19,12 +19,12 @@ public sealed class VipTail : NPC
     private static Tail? _tail;
     private static string _client = "";
     private static float _startAt;
-    private static bool _away;
+    private static bool _away, _test;
 
     public override bool IsPhysical => true;
 
     protected override void ConfigurePrefab(NPCPrefabBuilder builder) => builder
-        .WithIdentity("vip_orders_tail", "Someone", "")
+        .WithIdentity("vip_orders_tail", "Shady", "guy")
         .WithSpawnPosition(Home)
         .WithAppearanceDefaults(a =>
         {
@@ -51,14 +51,25 @@ public sealed class VipTail : NPC
 
     private static VipTail? Me => All.OfType<VipTail>().LastOrDefault(t => t.gameObject != null);
 
-    /// <summary>They show up a little after the deal, once the seller has started to leave.</summary>
-    public static void Follow(GamePlayer seller, string client)
+    /// <summary>They show up a little after the deal, once the seller has started to leave. False if they can't.</summary>
+    public static bool Follow(GamePlayer seller, string client, bool test = false)
     {
-        if (_startAt > 0) return; // one at a time
+        if (_startAt > 0 && !(test && _test)) return false; // one at a time
+        if (test && IsHome(seller.transform.position)) return false;
+        _test = test;
         _seller = seller;
         _client = client;
         _tail = null;
         _startAt = Time.time + 15f;
+        return true;
+    }
+
+    /// <summary>Makes room for the next test.</summary>
+    public static void DropTest()
+    {
+        if (!_test || _startAt == 0) return;
+        if (_away && Me is { } me) me.gameObject.GetComponent<Il2CppScheduleOne.NPCs.NPC>()?.Movement.Stop();
+        Stop();
     }
 
     public static void Forget()
@@ -69,8 +80,8 @@ public sealed class VipTail : NPC
         _away = false;
     }
 
-    /// <summary>Call often. Says once how it ended, and whose deal it was.</summary>
-    public static (TailEnd End, string Client) Tick(float seconds, System.Random rng)
+    /// <summary>Call often. Says once how it ended, and whose deal it was. With no end, Test means a test one couldn't start.</summary>
+    public static (TailEnd End, string Client, bool Test) Tick(float seconds, System.Random rng)
     {
         if (_seller == null)
         {
@@ -85,15 +96,15 @@ public sealed class VipTail : NPC
         var target = _seller.transform.position;
         if (_tail == null)
         {
-            if (IsHome(target)) { Stop(); return default; } // already indoors, so there's nobody to follow
+            if (IsHome(target)) { Stop(); return (TailEnd.None, "", _test); } // already indoors, so there's nobody to follow
             var place = Hideouts.Find(native, target, 1, rng).FirstOrDefault();
             // Nowhere to come from without being seen, so nobody follows this time.
-            if (place.FromClient == 0) { Stop(); return default; }
+            if (place.FromClient == 0) { Stop(); return (TailEnd.None, "", _test); }
             Hideouts.Wake(native);
             native.Movement.Warp(new Vector3(place.X, place.Y, place.Z));
             _tail = new Tail();
             _away = true;
-            Hideouts.Log("Someone started following the seller.");
+            Hideouts.Log("The shady guy started following the seller.");
             return default;
         }
         float metres = Vector3.Distance(native.transform.position, target);
@@ -103,7 +114,7 @@ public sealed class VipTail : NPC
             native.Movement.Stop();
             Stop();
             Hideouts.Log($"The one following stopped: {end}.");
-            return (end, _client);
+            return (end, _client, _test);
         }
         if (Tail.Step(metres) == Pace.Closer)
         {

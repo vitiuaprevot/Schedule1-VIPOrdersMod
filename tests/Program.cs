@@ -432,8 +432,8 @@ System.Globalization.CultureInfo.CurrentCulture = new("de-DE");
 Check("whatever language the computer uses", Wire.ReadCallOut(Wire.Write(call)) is { } c2 && MathF.Abs(c2.X + 11.5f) < 0.02f);
 System.Globalization.CultureInfo.CurrentCulture = culture;
 Check("junk call-outs are ignored", Wire.ReadCallOut("") == null && Wire.ReadCallOut("c|b|1|x|0|0") == null);
-Check("says how far and which way from the client", Popups.CalledOut(true, 16f, 16f) == ("Near the client", "Cop, 23 m NE") && Popups.CalledOut(false, -20f, 0f) == ("Near the client", "Someone, 20 m W") && Popups.CalledOut(false, 1f, -20f).Text == "Someone, 20 m S");
-Check("away from any client it points to the map", Popups.CalledOut(true, 90f, 0f) == ("Look out", "Cop, on your map") && Popups.CalledOut(false, null, null) == ("Look out", "Someone, on your map"));
+Check("says how far and which way from the client", Popups.CalledOut(true, 16f, 16f) == ("Near the client", "Cop, 23 m NE") && Popups.CalledOut(false, -20f, 0f) == ("Near the client", "Shady guy, 20 m W") && Popups.CalledOut(false, 1f, -20f).Text == "Shady guy, 20 m S");
+Check("away from any client it points to the map", Popups.CalledOut(true, 90f, 0f) == ("Look out", "Cop, on your map") && Popups.CalledOut(false, null, null) == ("Look out", "Shady guy, on your map"));
 bool fits = true;
 for (int a = 0; a < 360; a += 5) for (int m = 1; m < 200; m += 7) foreach (var isCop in new[] { true, false })
     if (Popups.CalledOut(isCop, m * MathF.Sin(a), m * MathF.Cos(a)) is var p && (p.Text.Length > 22 || p.Title.Length > 22)) fits = false;
@@ -665,11 +665,11 @@ Check("the order book ignores replies about the rat", new[] { Word.Bait, Word.Tu
 
 Check("everyone has something to say about it", everyone.Where(v => v != Voices.Stranger).All(v => new[] { Voices.Comes(v.Id, true, "The Docks"), Voices.Comes(v.Id, false, "The Docks"), Voices.Cornered(v.Id), Voices.Decided(v.Id, Word.Turn), Voices.Decided(v.Id, Word.CutOff), Voices.CantCome(v.Id), Voices.SawYou(v.Id) }.All(t => t.Length > 8 && (v.Name != "Marlow" || t == t.ToLowerInvariant()))));
 Check("they say when and where", everyone.Where(v => v != Voices.Stranger).All(v => Has(Voices.Comes(v.Id, true, "The Docks"), "tonight", "docks", "6") && Has(Voices.Comes(v.Id, false, "The Docks"), "tomorrow", "docks", "6")));
-Check("the marker says who and when", Voices.BaitMarker(new("b", "vip_dez", "s", 3 * Day + 20 * 60, 0, "")).Contains("Dez, 8pm") && Voices.BaitMarker(new("b", "vip_dez", "s", 5, 0, "")).Contains("12am"));
+Check("the marker says who and when", Voices.BaitMarker(new("b", "vip_dez", "s", 3 * Day + 20 * 60, 0, "")).Contains("Dez, 8pm") && Voices.BaitMarker(new("b", "vip_dez", "s", 0, 0, "")).Contains("12am"));
 var cutTrust = new Trust(new Dictionary<string, int> { ["vip_dez"] = 5 }); cutTrust.Forget("vip_dez");
 Check("cutting someone off ends the trust", cutTrust.Pay("vip_dez", 500) == 500);
 Check("gossip names the suspect", everyone.Where(v => v != Voices.Stranger).All(v => Enumerable.Range(0, 20).All(i => Has(Voices.Gossip(v.Id, "vip_otis", new Random(i)), "otis"))));
-Check("rat pop-ups fit", new[] { Popups.Stakeout, Popups.InPlace("Marlow"), Popups.CaughtRat("Marlow") }.All(p => p.Text.Length <= 22 && p.Title.Length <= 22));
+Check("rat pop-ups fit", new[] { Popups.Stakeout, Popups.InPlace("Marlow", "G"), Popups.StakeoutClose, Popups.StakeoutQuiet, Popups.StakeoutOff, Popups.CaughtRat("Marlow") }.All(p => p.Text.Length <= 22 && p.Title.Length <= 22));
 
 // The party
 Guest G(string who, string wants = "calming", int amount = 2, int pay = 100) => new(who, [wants], [], amount, pay);
@@ -730,7 +730,7 @@ Check("he keeps coming", doorP.Coming && doorP.Tick(130f, 20f) == Knock.None);
 Check("calling him out sends him away", doorP.CallOut(131f) && !doorP.Coming && !doorP.CallOut(131f) && doorP.Tick(132f, 1f) == Knock.None);
 Check("another one comes later", doorP.Tick(142f, null) == Knock.None && doorP.Tick(154f, null) == Knock.Send);
 doorP.Sent(154f);
-Check("if he gets there it's a raid", doorP.Tick(160f, 8f) == Knock.None && doorP.Tick(161f, 6f) == Knock.Raid);
+Check("if he gets there it's a raid", doorP.Tick(160f, 11f) == Knock.None && doorP.Tick(161f, 9.5f) == Knock.Raid);
 Check("a cop who gets lost gives up", doorP.Tick(154f + 61f, 20f) == Knock.GiveUp && !doorP.Coming);
 Check("and no more than that come", doorP.Tick(9999f, null) == Knock.None);
 var noCops = new Door(1, new Random(1), 0f); noCops.Tick(30f, null); noCops.Skip(30f);
@@ -757,9 +757,87 @@ Check("nothing to clear", !new OrderBook(new Random(1)).DropTest(0));
 var (testP, realP) = (Invited(true), Invited());
 Check("a new test clears the last test party, never a real one", testP.DropTest(700) && !testP.Going && !realP.DropTest(700) && realP.Going);
 Check("a test guest wants what the packages add up to", Packages.ForTest([5]) == 5 && Packages.ForTest([20, 5]) == 5 && Packages.ForTest([1, 5]) == 2 && Packages.ForTest([]) == 2);
-Check("test key pop-ups fit", new[] { Popups.FinishFirst, Popups.AnswerFirst, Popups.NobodyWaiting, Popups.NobodyHiding, Popups.NoRobber, Popups.Followed, Popups.CantYet, Popups.TestRat("Marlow") }.All(p => p.Text.Length <= 22 && p.Title.Length <= 22));
-Check("party pop-ups fit", new[] { Popups.PartyStarted("Marlow"), Popups.WantsOrder("Marlow"), Popups.CopComing, Popups.CopLeft, Popups.Raid }.All(p => p.Text.Length <= 22 && p.Title.Length <= 22));
+Check("test key pop-ups fit", new[] { Popups.FinishFirst, Popups.AnswerFirst, Popups.NobodyWaiting, Popups.NobodyHiding, Popups.NoRobber, Popups.Followed, Popups.NotFollowed, Popups.CantYet, Popups.TestRat("Marlow") }.All(p => p.Text.Length <= 22 && p.Title.Length <= 22));
+Check("party pop-ups fit", new[] { Popups.PartyStarted("Marlow", 20 * 60 + 15), Popups.WantsOrder("Marlow"), Popups.CopComing, Popups.CopLeft, Popups.Raid }.All(p => p.Text.Length <= 22 && p.Title.Length <= 22));
 Check("a share of an order costs its share", OrderMaker.Share(new Recipe(["a"], [], 10, 500, 3, "p", []), 3) is { Amount: 3, Pay: 150 });
+
+// The bigger party
+Check("a party starts quiet", new Hype().Level is >= 20 and <= 40);
+Hype Served(int n) { var h = new Hype(); for (int i = 0; i < n; i++) h.Serve(); return h; }
+Check("every guest served lifts it", Served(1).Level > new Hype().Level && Served(2).Level > Served(1).Level && Served(9).Level == 100);
+Check("three quick ones fill it up", !Served(2).Full && Served(3).Full);
+Hype Waited(Hype h, int seconds, bool waiting = true) { for (int i = 0; i < seconds * 2; i++) h.Tick(0.5, waiting); return h; }
+Check("people are patient for half a minute", Waited(Served(1), 29).Level == Served(1).Level && Waited(Served(1), 60).Level < Served(1).Level);
+Check("the next one can fill it up", !Served(1).FullNext && Served(2).FullNext);
+Check("nobody waiting is fine", Waited(Served(1), 300, false).Level == Served(1).Level);
+Check("it never goes below nothing", Waited(new Hype(), 900).Level == 0);
+Check("serving makes them patient again", Waited(Served(1), 29) is var calmH && Did(() => calmH.Serve()) && Waited(calmH, 29).Level == Served(2).Level);
+bool Did(Action a) { a(); return true; }
+Check("after loading it's about where it was", new Hype(2).Level == Served(2).Level);
+Check("people come as it gets going, and leave when it's dull", Hype.Crowd(0, 6) == 0 && Hype.Crowd(30, 6) is 2 or 3 && Hype.Crowd(75, 6) == 6 && Enumerable.Range(0, 100).All(i => Hype.Crowd(i, 6) <= Hype.Crowd(i + 1, 6)));
+Check("few dance at first, everyone at the end", Hype.Dancers(0, 10) == 0 && Hype.Dancers(30, 7) is >= 1 and <= 3 && Hype.Dancers(100, 10) == 10 && Enumerable.Range(0, 100).All(i => Hype.Dancers(i, 10) <= Hype.Dancers(i + 1, 10)));
+Check("the music gets louder", Hype.Volume(0) > 0.1f && Hype.Volume(100) <= 1f && Hype.Volume(100) > 2 * Hype.Volume(0));
+
+var crowdIds = Voices.Crowd.Select(v => v.Id).ToArray();
+Check("six more people come to a party", crowdIds.Distinct().Count() == 6 && crowdIds.All(id => Voices.IsClient(id) && Voices.Get(id).Id == id && Voices.Get(id).Paid != "" && Voices.Regulars.All(r => r.Id != id && r.Name != Voices.Get(id).Name)));
+Guest[] moreG = [G(crowdIds[0], pay: 150), G(crowdIds[1], pay: 250)];
+Party Big() { var p = new Party(); p.Invite("vip_dez", "docks", four, 600, false, moreG); p.Answer(Word.Cater, 600); return p; }
+int ServeAll(Party p, int stop, bool hot) { int last = 0; for (int i = 0; i < stop && p.Going; i++) { var up = p.CallUp(rng, eveningP)!; last = p.HandOver(Treat(p, up, Fits(up)), eveningP, PartyFx, hot).Pay; } return last; }
+Check("a dull party ends once everyone's served", Big() is var dullP && ServeAll(dullP, 4, false) == 200 && !dullP.Going);
+var hotP = Big();
+Check("a great one doesn't: two more want to buy", ServeAll(hotP, 3, true) == 100 && !hotP.Finale && !hotP.AllServed && ServeAll(hotP, 1, true) == 200 && hotP.Going && hotP.Finale && hotP.AllServed && hotP.State.Guests.Length == 6);
+Check("the last of those brings another cut", new Party(System.Text.Json.JsonSerializer.Deserialize<PartyState>(System.Text.Json.JsonSerializer.Serialize(hotP.State))) is var savedP && savedP.Finale && savedP.Open(eveningP) && ServeAll(savedP, 1, true) is 150 or 250 && ServeAll(savedP, 1, true) is 250 or 350 && !savedP.Going);
+Check("not serving those is no shame", hotP.PassTime(Day + 21 * 60) == Ending.Done && !hotP.Going);
+Check("without anyone extra it just ends", Going() is var plainP && ServeAll(plainP, 4, true) == 200 && !plainP.Going);
+Check("the other player hears the music", Wire.ReadParty(Wire.Write(SharedParty.Of(Big(), 1, "", 60, "docks"))) is { Hype: 60, Show: "docks", Calls: 1 } && Wire.ReadParty(Wire.Write(SharedParty.Of(new Party(), 0, "", 100, "docks"))) is { On: false, Show: "docks", Hype: 100 });
+Check("the crowd asks for theirs too", crowdIds.All(id => Has(Voices.MyTurn(id, ["calming"], x => "Calming"), "calming")));
+Check("people chat", new[] { 0, 30, 60, 100 }.All(l => Enumerable.Range(0, 30).All(i => Voices.Chatter("vip_marlow", l, new Random(i)) is { Length: > 3 and < 60 } t && t == t.ToLowerInvariant())) && Voices.Chatter("vip_dez", 0, new Random(1)) != Voices.Chatter("vip_dez", 100, new Random(1)));
+Check("and shout when the police come", Voices.Regulars.Concat(Voices.Crowd).All(v => Voices.Panic(v.Id, new Random(1)).Length > 3));
+Check("the new party pop-ups fit", new[] { Popups.KeepServing, Popups.WatchForCops("G"), Popups.GettingDull, Popups.FullHype }.All(p => p.Text.Length <= 22 && p.Title.Length <= 22));
+
+// Where people stand: x and z from the middle, in metres
+var gridF = (from x in Enumerable.Range(-5, 11) from z in Enumerable.Range(-5, 11) select (x * 1.2f, z * 1.2f)).ToList();
+var planF = Floor.Plan(gridF, new Random(4), 4, 6)!;
+Check("everyone has a place", planF is { Guests.Count: 4, Crowd.Count: 6 });
+var allF = planF.Guests.Concat(planF.Crowd).Append(planF.Speaker).ToList();
+Check("nobody stands on anyone else", allF.All(a => allF.Count(b => Math.Abs(a.X - b.X) < 0.9f && Math.Abs(a.Z - b.Z) < 0.9f) == 1));
+Check("the guests are in the middle, the music at the edge", planF.Guests.Max(p => MathF.Sqrt(p.X * p.X + p.Z * p.Z)) < 3.5f && MathF.Sqrt(planF.Speaker.X * planF.Speaker.X + planF.Speaker.Z * planF.Speaker.Z) > 3f);
+Check("with room to spare they have room to dance", allF.All(a => allF.Count(b => a.To(b) < 1.6f) == 1));
+var tightF = gridF.Where(t => Math.Abs(t.Item1) < 3.5f && Math.Abs(t.Item2) < 3.5f).ToList();
+Check("in a tight place they squeeze in", Floor.Plan(tightF, new Random(4), 4, 6) is { Guests.Count: 4, Crowd.Count: 6 });
+Check("a small place has no party", Floor.Plan(gridF.Take(9).ToList(), new Random(4), 4, 6) == null);
+
+string marlowId = Voices.Regulars.First(v => v.Name == "Marlow").Id;
+// 0.12: things found by reading everything again
+var busyRat = new Rat(new RatState { Calm = 4, FreeAt = 20 * Day, Gone = new() { ["vip_otis"] = 15 * Day } });
+busyRat.Plant("vip_dez");
+Check("a test rat doesn't change the real odds or the save", busyRat.Test && busyRat.Who == "vip_dez" && busyRat.Cops < 1 && busyRat.Saved is { Who: null, Calm: 4, FreeAt: 20 * Day } && SaveData.From(new OrderBook(new Random(1)), new(), null, busyRat).Rat is { Who: null, Calm: 4 });
+busyRat.Plant("vip_june");
+Check("planting another keeps the real one", busyRat.Who == "vip_june" && busyRat.Saved.Calm == 4);
+busyRat.SetBait("vip_june", "docks", 0, trio, true); busyRat.Catch(10);
+Check("deciding about a test rat changes nothing", busyRat.Decide(Word.CutOff, 20) == "vip_june" && !busyRat.Test && busyRat.State is { Who: null, Calm: 4, FreeAt: 20 * Day } && !busyRat.Away(20).Contains("vip_june") && busyRat.Away(20).Contains("vip_otis"));
+var hiddenRat = WithRat(); hiddenRat.Plant("vip_june"); hiddenRat.EndTest();
+Check("ending the test brings the real rat back", hiddenRat is { Who: "vip_dez", Test: false });
+Check("a rat who never bought anything came from an old test", new Rat(new RatState { Who = "vip_dez", Suspected = true, Calm = 2 }, ["vip_june"]) is { Who: null, Suspected: false, State.Calm: 2 } && new Rat(new RatState { Who = "vip_dez" }, trio).Who == "vip_dez");
+var goneRat = new Rat(new RatState { Who = "vip_dez", Gone = new() { ["vip_priya"] = 14 * Day } });
+Check("someone who was cut off doesn't gossip and isn't blamed", Enumerable.Range(0, 100).All(i => goneRat.Gossip(new Random(i), trio, true) is { } g && g.Teller != "vip_priya" && g.Suspect != "vip_priya"));
+Check("someone who's away doesn't warn you", Enumerable.Range(0, 200).All(i => friends.Warner(new Random(i), Make(cop: true) with { Contact = "vip_dez" }, ["vip_priya"]) == null));
+
+var badPartner = Make() with { Partner = new Drop("vip_june", "docks", Kind.Sting) };
+Check("the bad client is the one who gives it away", badPartner.Speaker == "vip_june" && Make(cop: true).Speaker == "vip_dez" && Make().Speaker == "vip_dez");
+
+var heldP = Going(); heldP.HandOver(Treat(heldP, heldP.CallUp(rng, eveningP)!, "calmweed"), eveningP, _ => ["calming", "glowing"]);
+Check("a pause doesn't cost you the party", !heldP.Hold(Day + 21 * 60 - 1) && heldP.Hold(Day + 21 * 60) && heldP.State is { From: 2 * Day + 17 * 60, Until: 2 * Day + 21 * 60 } && heldP.Served == 1 && heldP.PassTime(Day + 21 * 60) == Ending.None && !heldP.Hold(Day + 21 * 60));
+Check("only a party you said yes to", !Invited().Hold(3 * Day) && !Invited(true).Hold(3 * Day) && !new Party().Hold(3 * Day));
+Check("everyone says it's moved", everyone.Where(v => v != Voices.Stranger).All(v => Has(Voices.PartyMoved(v.Id), "tomorrow", "5pm")));
+
+Check("a test party says when it really ends", Popups.PartyStarted("Dez", 3 * Day + 20 * 60).Text.Contains("8pm") && Popups.PartyStarted("Dez", 3 * Day + 1215).Text.Contains("8:15pm") && Voices.PartyMarker(SharedParty.Of(Invited(true, 16 * 60), 0, ""), true).Contains("until 8pm") && Voices.PartyMarker(flyerP, false).Contains("from 5pm"));
+Check("a test meetup is now, not at six", everyone.Where(v => v != Voices.Stranger).All(v => Has(Voices.Comes(v.Id, null, "The Docks"), "right now", "docks") && !Voices.Comes(v.Id, null, "The Docks").Contains('6')));
+Check("Marlow never shouts", new[] { Voices.OfferExpired(marlowId), Voices.TooLate(marlowId), Voices.RobberFound(marlowId), Voices.PartyMoved(marlowId) }.All(t => t.Length > 8 && t == t.ToLowerInvariant()));
+Check("nobody counts four guests", everyone.Where(v => v != Voices.Stranger).All(v => !Voices.PartyMissed(v.Id).Contains("Four")));
+Parcel[] parcels = [new("ogkush", "jar", 3, 2), new("meth", "baggie", 1, 5)];
+Check("product a robber took is saved", System.Text.Json.JsonSerializer.Deserialize<SaveData>(System.Text.Json.JsonSerializer.Serialize(SaveData.From(new OrderBook(new Random(1)), new(), owed: parcels)))!.Owed.SequenceEqual(parcels) && System.Text.Json.JsonSerializer.Deserialize<SaveData>("{}")!.Owed.Length == 0);
+Check("nobody is called someone", new[] { Popups.CalledOut(false, 5, 5).Text, Popups.CalledOut(false, null, null).Text, Popups.Followed.Text, Popups.CalledOutBy(new CallOut("a", "Bo", false, 0, 0, 0)) }.All(t => !t.Contains("Someone")) && Popups.CalledOut(false, null, null).Text.Length <= 24);
 
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;

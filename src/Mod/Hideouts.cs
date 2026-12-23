@@ -14,6 +14,7 @@ namespace VipOrders;
 internal static class Hideouts
 {
     // The shape of the world only: not people, and not invisible trigger zones.
+    private static readonly int SeeThrough = LayerMask.GetMask("Glass", "TransparentFX");
     private static readonly int World = Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Player", "NPC", "Invisible");
 
     private const int Enough = 6;
@@ -74,8 +75,15 @@ internal static class Hideouts
         return chosen;
     }
 
-    /// <summary>Whether nothing solid is in between.</summary>
-    public static bool Sees(Vector3 from, Vector3 to) => !Physics.Linecast(from, to, World, QueryTriggerInteraction.Ignore);
+    /// <summary>Whether someone could stand there, outdoors.</summary>
+    public static bool HasRoom(Vector3 spot) => !Physics.CheckSphere(spot + Vector3.up, 0.35f, World, QueryTriggerInteraction.Ignore)
+        && !Physics.Raycast(spot + Vector3.up * 1.6f, Vector3.up, 30f, World, QueryTriggerInteraction.Ignore);
+
+    /// <summary>Whether one can see the other. Wire fences and windows don't get in the way.</summary>
+    public static bool Sees(Vector3 from, Vector3 to) => !Physics.Linecast(from, to, World & ~SeeThrough, QueryTriggerInteraction.Ignore);
+
+    /// <summary>Whether nothing solid is in between, not even a fence.</summary>
+    public static bool Open(Vector3 from, Vector3 to) => !Physics.Linecast(from, to, World, QueryTriggerInteraction.Ignore);
 
     private static bool SeenNearby(Vector3 eye, Vector3 head)
     {

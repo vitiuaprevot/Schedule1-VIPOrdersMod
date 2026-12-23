@@ -75,9 +75,19 @@ public static class Voices
             "Good. We're done here.", "You missed it. That's noted.", "{last}.", "Irrelevant.")
     };
 
-    public static Voice Get(string id) => Regulars.FirstOrDefault(v => v.Id == id) ?? Stranger;
+    /// <summary>People who only turn up at parties.</summary>
+    public static readonly IReadOnlyList<Voice> Crowd = new[]
+    {
+        Goer("vip_party_1", "Kiki", "Yesss! You're a star!"), Goer("vip_party_2", "Bruno", "Big man. Respect."), Goer("vip_party_3", "Tasha", "Finally, thank you!"),
+        Goer("vip_party_4", "Leon", "You just made my night."), Goer("vip_party_5", "Fran", "Ooh, lovely. Cheers!"), Goer("vip_party_6", "Moose", "Hell yeah, brother!")
+    };
 
-    public static bool IsClient(string id) => id == Stranger.Id || Regulars.Any(v => v.Id == id);
+    private static Voice Goer(string id, string name, string paid) =>
+        new(id, name, Array.Empty<string>(), Array.Empty<string>(), "", "", paid, "", "", "");
+
+    public static Voice Get(string id) => Regulars.Concat(Crowd).FirstOrDefault(v => v.Id == id) ?? Stranger;
+
+    public static bool IsClient(string id) => id == Stranger.Id || Regulars.Concat(Crowd).Any(v => v.Id == id);
 
     /// <summary>Who else is in on a job.</summary>
     /// <param name="away">Regulars who aren't buying now.</param>
@@ -161,22 +171,23 @@ public static class Voices
 
     private static readonly Dictionary<string, Shady> Shadies = new()
     {
-        [Marlow] = new("ooh ok. {when} at 6 then. {place}", "cant make it after all man, some other time", "oh hey there u are. wait thats it? i came out here for this?",
+        [Marlow] = new("ooh ok. {when} then. {place}", "cant make it after all man, some other time", "oh hey there u are. wait thats it? i came out here for this?",
             "ok ok u got me. they said id go away for years man. what now", "ok. ill tell them whatever u want. pls dont tell anyone", "yeah. fair. bye man"),
-        ["vip_dez"] = new("Yo, big? I'm there. {when}, 6pm. {place}.", "Yo, can't make it. Another time.", "Yo, there you are! So where's the big thing? ...Nothing? Man.",
+        ["vip_dez"] = new("Yo, big? I'm there. {when}. {place}.", "Yo, can't make it. Another time.", "Yo, there you are! So where's the big thing? ...Nothing? Man.",
             "Yo. Okay. You saw them. They had me on a charge, what was I gonna do? So what now?", "Yo, deal. They'll hear what you want them to hear.", "Yo... yeah. I'd do the same."),
-        ["vip_priya"] = new("Oh, how exciting! I'll be there {when} at 6pm: {place}.", "I'm so sorry, I can't make it after all.", "Oh, there you are! Is that really all? I came all this way.",
+        ["vip_priya"] = new("Oh, how exciting! I'll be there {when}: {place}.", "I'm so sorry, I can't make it after all.", "Oh, there you are! Is that really all? I came all this way.",
             "Please, let me explain. They came to my work. I didn't know what to do. What happens now?", "Thank you. I'll tell them anything you like, I promise.", "I understand. I'm truly sorry."),
-        ["vip_otis"] = new("At my age, big news is usually medical. {when}, 6pm, {place}. I'll be there.", "Can't make it. My back has called a strike.", "There you are! That's it? I put on clean socks for this.",
+        ["vip_otis"] = new("At my age, big news is usually medical. {when}, {place}. I'll be there.", "Can't make it. My back has called a strike.", "There you are! That's it? I put on clean socks for this.",
             "Well. That's the worst surprise party I ever hosted. They leaned on me, and I lean easily. What now?", "A double agent, at my age! I'll need a hat.", "That's fair. You were the best part of my week."),
-        ["vip_june"] = new("Fine. {when}, 6pm. {place}.", "Not coming. Something came up.", "That's it? Don't waste my time.",
+        ["vip_june"] = new("Fine. {when}. {place}.", "Not coming. Something came up.", "That's it? Don't waste my time.",
             "So you know. It was me or you, and I picked me. What do you want?", "Fine. I'll feed them whatever you say.", "Understood.")
     };
 
     /// <summary>A regular agrees to a fake meetup.</summary>
-    public static string Comes(string id, bool tonight, string place)
+    /// <param name="tonight">Null for a test, which starts at once.</param>
+    public static string Comes(string id, bool? tonight, string place)
     {
-        var text = Shadies[id].Comes.Replace("{when}", tonight ? "tonight" : "tomorrow").Replace("{place}", place);
+        var text = Shadies[id].Comes.Replace("{when}", tonight switch { true => "tonight at 6pm", false => "tomorrow at 6pm", _ => "right now" }).Replace("{place}", place);
         for (int i = 0; i < text.Length; i++) // {when} can start a sentence
             if (char.IsLetter(text[i]) && (i == 0 || i > 1 && ".!?".Contains(text[i - 2]) && text[i - 1] == ' ')) text = text[..i] + char.ToUpperInvariant(text[i]) + text[(i + 1)..];
         return Styled(Get(id), text);
@@ -200,7 +211,14 @@ public static class Voices
     };
 
     /// <summary>The label on a fake meetup's map marker.</summary>
-    public static string BaitMarker(Stakeout s) => $"Fake meetup: {Get(s.Contact).Name}, {(s.From % OrderBook.Day / 60 + 11) % 12 + 1}{(s.From % OrderBook.Day < 720 ? "am" : "pm")}. Keep your distance";
+    public static string BaitMarker(Stakeout s) => $"Fake meetup: {Get(s.Contact).Name}, {Clock(s.From)}. Keep your distance";
+
+    /// <summary>A time of day, such as 9pm or 8:15pm.</summary>
+    internal static string Clock(int minute)
+    {
+        int time = minute % OrderBook.Day;
+        return $"{(time / 60 + 11) % 12 + 1}{(time % 60 == 0 ? "" : $":{time % 60:D2}")}{(time < 720 ? "am" : "pm")}";
+    }
 
     public static string Gossip(string teller, string suspect, Random rng) => Styled(Get(teller), Rumours[rng.Next(Rumours.Length)].Replace("{who}", Get(suspect).Name));
 
@@ -212,7 +230,7 @@ public static class Voices
         [Marlow] = new("hey man im having a party {when}. {place}. bring stuff for everyone and well all pay u", "sweet. everyones gonna be so happy", "best night ever man. everyone chipped in extra for u", "nobody brought anything... we just sat there man", "cops!! everybody run", "oh its my turn. u got my {wants}?"),
         ["vip_dez"] = new("Yo! Party at my spot {when}! {place}. You're bringing the good stuff, everybody pays.", "Yo, that's what I'm talking about!", "Yo, what a night! Everybody threw in extra for you.", "Yo, nobody got anything! Everybody went home.", "Yo, it's a raid! Run!", "Yo, over here! Got my {wants}?"),
         ["vip_priya"] = new("I'm having a few friends over {when}: {place}. Would you bring something for everyone? They'll all pay, of course.", "Wonderful! I'll tell everyone.", "What a lovely evening! We all put in a little extra for you.", "We waited all evening. I'm a little sad, honestly.", "Oh no, police! Please, go!", "Hello! Would you have my {wants}?"),
-        ["vip_otis"] = new("I'm throwing a party {when}. My doctor said no, so I didn't invite him. {place}. Bring something for everyone, we'll pay.", "Splendid. I'll try to stay awake past eight.", "Best party since my knees worked. We passed a hat around for you.", "Four people and a bowl of peanuts. That was my party.", "Police! I can't run, but you can!", "Young friend! Any {wants} for me?"),
+        ["vip_otis"] = new("I'm throwing a party {when}. My doctor said no, so I didn't invite him. {place}. Bring something for everyone, we'll pay.", "Splendid. I'll try to stay awake past eight.", "Best party since my knees worked. We passed a hat around for you.", "All those people and one bowl of peanuts. That was my party.", "Police! I can't run, but you can!", "Young friend! Any {wants} for me?"),
         ["vip_june"] = new("Party {when}. {place}. Everyone wants something. Everyone pays.", "Good. Don't be late.", "Well done. There's extra in it for you.", "Nobody got anything. Not a good night.", "Police. Move.", "My turn. {wants}.")
     };
 
@@ -232,13 +250,29 @@ public static class Voices
     public static string PartyMissed(string id) => Hosts[id].Missed;
     public static string PartyExpired(string id) => Styled(Get(id), "Never mind the party, I found someone else.");
     public static string PartyHalf(string id) => Styled(Get(id), "Party's over. Not everyone got theirs, but thanks for coming.");
+    /// <summary>When the players' versions didn't match all evening.</summary>
+    public static string PartyMoved(string id) => Styled(Get(id), "Let's do the party tomorrow instead. Same place, 5pm to 9pm.");
     public static string PartyRaided(string id) => Hosts[id].Raided;
 
     /// <summary>What a guest says when they want their order.</summary>
-    public static string MyTurn(string id, string[] wanted, Func<string, string> effectName) => Styled(Get(id), Hosts[id].Turn.Replace("{wants}", And(wanted.Select(effectName), "and")));
+    public static string MyTurn(string id, string[] wanted, Func<string, string> effectName) => Styled(Get(id), (Hosts.TryGetValue(id, out var host) ? host.Turn : "Hey! Got any {wants} left for me?").Replace("{wants}", And(wanted.Select(effectName), "and")));
+
+    private static readonly string[] Dull = { "So... is anyone else coming?", "Is this it?", "I could be in bed.", "Are there snacks, at least?", "Nice... wall." },
+        Fine = { "Good music, right?", "I love this song!", "Who invited you?", "I only came for the drinks.", "This is nice.", "How do you know the host?" },
+        Wild = { "Best party ever!", "Turn it up!", "I can't feel my legs!", "Nobody's going home tonight!", "Woooo!", "This is my song!" },
+        Scared = { "Cops!", "Run!", "Go, go, go!", "I was never here!", "Not again!" };
+
+    /// <summary>What people say to each other at a party.</summary>
+    public static string Chatter(string id, double hype, Random rng)
+    {
+        var lines = hype < 25 ? Dull : hype < 75 ? Fine : Wild;
+        return Styled(Get(id), lines[rng.Next(lines.Length)]);
+    }
+
+    public static string Panic(string id, Random rng) => Styled(Get(id), Scared[rng.Next(Scared.Length)]);
 
     /// <summary>The label on a party's map marker.</summary>
-    public static string PartyMarker(SharedParty p, bool now) => $"{Get(p.Host).Name}'s party, {(now ? "until 9pm" : "from 5pm")}";
+    public static string PartyMarker(SharedParty p, bool now) => $"{Get(p.Host).Name}'s party, {(now ? $"until {Clock(p.Until)}" : $"from {Clock(p.From)}")}";
 
     private static string Friend(string id) => id == Stranger.Id ? "a friend of mine" : Get(id).Name;
 
@@ -262,6 +296,10 @@ public static class Voices
     public static string Marker(SharedOrder order, Func<string, string> effectName) =>
         $"{Get(order.Contact).Name}: {order.Amount} x {string.Join(" + ", order.Wanted.Select(effectName))}"
         + string.Concat(order.Banned.Select(b => $", no {effectName(b)}"));
+
+    public static string OfferExpired(string id) => Styled(Get(id), "Never mind, I found someone else.");
+    public static string TooLate(string id) => Styled(Get(id), "Too late, I'm sorted.");
+    public static string RobberFound(string id) => Styled(Get(id), "You found my friend. Forget it, we're gone.");
 
     public static string NewPlace(string id, string place) => Styled(Get(id), $"Change of plan. Meet me here instead: {place}.");
 

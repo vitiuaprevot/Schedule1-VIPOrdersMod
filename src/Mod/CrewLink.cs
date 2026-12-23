@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using MelonLoader;
+using VipOrders.Core;
 
 namespace VipOrders;
 
@@ -11,6 +12,7 @@ internal sealed class CrewLink : IDisposable
     private readonly string _version;
     private readonly SteamRoom _room = new("VipOrders_");
     private bool _announced;
+    private string _who = "";
 
     public CrewLink(string version) => _version = version;
 
@@ -18,18 +20,41 @@ internal sealed class CrewLink : IDisposable
 
     public void Tick()
     {
-        if (!InCrew) { _announced = false; return; }
-        if (_announced) return;
+        if (!InCrew) { _announced = false; _who = ""; return; }
+        if (_announced) { TellWho(); SendResults(); return; }
         _announced = true;
         Clear();
         _room.Write("Version", _version);
-        MelonLogger.Msg($"In a co-op lobby with {_room.Others.Count} other player(s). {(_room.IsHost ? "This is the host." : "")}");
+        MelonLogger.Msg($"In a co-op lobby.{(_room.IsHost ? " This is the host." : "")}");
+        TellWho();
+    }
+
+    /// <summary>Writes down who else is here and which version they have, every time that changes.</summary>
+    private void TellWho()
+    {
+        var versions = _room.Others.Select(id => _room.From(id, "Version")).Select(v => v == "" ? "without VIP Orders (or still loading)" : $"with VIP Orders {v}").ToList();
+        var who = versions.Count == 0 ? "nobody else yet" : string.Join(", ", versions.Select(v => "1 player " + v));
+        if (who == _who) return;
+        _who = who;
+        MelonLogger.Msg($"In the lobby: {who}. You have {_version}.");
     }
 
     public string Order { get => _room.Shared("Order"); set => _room.Share("Order", value); }
-    public string Result { get => _room.Shared("Result"); set => _room.Share("Result", value); }
     public string Stakeout { get => _room.Shared("Stakeout"); set => _room.Share("Stakeout", value); }
     public string Party { get => _room.Shared("Party"); set => _room.Share("Party", value); }
+
+    // One for each seller, so two answers at once don't replace each other.
+    private readonly Dictionary<string, string> _results = new();
+    public string ResultFor(string seller) => _room.Shared("Result_" + seller);
+    public void SendResult(HandoverResult result)
+    {
+        _results[result.Seller] = Wire.Write(result);
+        SendResults();
+    }
+
+    // Again and again, in case Steam didn't take it. What's been sent already isn't sent twice.
+    private void SendResults() { foreach (var (seller, text) in _results) _room.Share("Result_" + seller, text); }
+
     public string MyRequest { set => _room.Write("Request", value); }
     public string MyReply { set => _room.Write("Reply", value); }
     public string MyCallOut { set => _room.Write("CallOut", value); }
@@ -52,7 +77,12 @@ internal sealed class CrewLink : IDisposable
     }
 
     /// <summary>The lobby stays when a game ends, so what was said in the last one has to go.</summary>
-    private void Clear() => Order = Result = Stakeout = Party = MyRequest = MyReply = MyCallOut = "";
+    private void Clear()
+    {
+        Order = Stakeout = Party = MyRequest = MyReply = MyCallOut = "";
+        foreach (var seller in _results.Keys) _room.Share("Result_" + seller, "");
+        _results.Clear();
+    }
 
     public void Dispose()
     {

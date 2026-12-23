@@ -16,8 +16,9 @@ public sealed partial class VipOrdersMod
     private Stakeout? _stakeout;
     private readonly Dictionary<string, bool> _ratButtons = new(); // true: what to do with the rat, false: set up a fake meetup
     private float _gossipAt, _ratButtonsAt;
-    private bool _police, _testRat;
-    private string _toldStakeout = "", _toldInPlace = "", _toldCaught = "";
+    private bool _police;
+    private string _toldStakeout = "", _toldInPlace = "", _toldCaught = "", _baitOver = "";
+    private string? _toldOver;
 
     private void ForgetRat()
     {
@@ -25,11 +26,12 @@ public sealed partial class VipOrdersMod
         _stakeout = null;
         _ratButtons.Clear();
         _gossipAt = _ratButtonsAt = 0;
-        _police = _testRat = false;
-        _toldStakeout = _toldInPlace = _toldCaught = "";
+        _police = false;
+        _toldStakeout = _toldInPlace = _toldCaught = _baitOver = "";
+        _toldOver = null;
     }
 
-    private string[] Suspects() => Voices.Regulars.Select(v => v.Id).Where(id => _testRat || _lastOrders.ContainsKey(id)).ToArray();
+    private string[] Suspects() => Voices.Regulars.Select(v => v.Id).Where(id => _rat.Test || _lastOrders.ContainsKey(id)).ToArray();
 
     private bool OrderGoing => _book.Stage is Stage.Offered or Stage.Open || _party.Going;
 
@@ -40,8 +42,10 @@ public sealed partial class VipOrdersMod
         if (_rat.PassTime(now) is { } over)
         {
             LoggerInstance.Msg("The fake meetup is over. Nobody pointed out an officer.");
-            if (!over.AnyTime) _trust.LetDown(over.Contact);
-            VipContact.Find(over.Contact)?.TextOnly(Voices.Get(over.Contact).Missed);
+            _baitOver = over.Id + ":quiet";
+            // While orders are paused nobody could do anything about it.
+            if (!over.AnyTime && !_pause.On) _trust.LetDown(over.Contact);
+            VipContact.Find(over.Contact)?.TextOnly(_pause.On ? Voices.CantCome(over.Contact) : Voices.Get(over.Contact).Missed);
         }
         else if (_rat.Waiting(now)) Watch(_rat.Bait!);
         if (_police && !_rat.Waiting(now)) SendPoliceHome();
@@ -66,6 +70,7 @@ public sealed partial class VipOrdersMod
         if (AnyoneWithin(TooClose, stand))
         {
             LoggerInstance.Msg("Someone got too close, so the fake meetup is over.");
+            _baitOver = bait.Id + ":close";
             suspect.TextOnly(Voices.SawYou(bait.Contact));
             _rat.DropBait();
             return;
@@ -77,6 +82,7 @@ public sealed partial class VipOrdersMod
         if (_police) return;
         // A quiet night has to mean something, so without police there's no meetup.
         LoggerInstance.Msg("The fake meetup was called off.");
+        _baitOver = bait.Id + ":off";
         suspect.TextOnly(Voices.CantCome(bait.Contact));
         _rat.DropBait();
     }
@@ -100,22 +106,28 @@ public sealed partial class VipOrdersMod
 
     private void AnswerRat(string id, Word word)
     {
-        if (_pause.On || VipContact.Find(id) is not { } contact) return;
+        if (_pause.On)
+        {
+            // The game took the buttons away with the tap, so they're put back.
+            _ratButtons.Remove(id);
+            _ratButtonsAt = Time.unscaledTime + ButtonDelay;
+            return;
+        }
+        if (VipContact.Find(id) is not { } contact) return;
         int now = GameFacts.Now;
         if (word == Word.Bait)
         {
             if (OrderGoing || !_rat.CanBait(id, Suspects())) return;
-            var spot = _testRat ? TestSpot() : GameFacts.PickSpot(_rng);
+            var spot = _rat.Test ? TestSpot() : GameFacts.PickSpot(_rng);
             if (spot == null) { contact.TextOnly(Voices.CantCome(id)); return; }
-            if (!_rat.SetBait(id, spot, now, Suspects(), _testRat)) return;
+            if (!_rat.SetBait(id, spot, now, Suspects(), _rat.Test)) return;
             LoggerInstance.Msg($"A fake meetup with {contact.Voice.Name}, minute {_rat.Bait!.From} to {_rat.Bait.Until} (now {now}).");
-            contact.TextOnly(Voices.Comes(id, _rat.Bait.From / OrderBook.Day == now / OrderBook.Day, PlaceName(spot)));
+            contact.TextOnly(Voices.Comes(id, _rat.Test ? null : _rat.Bait.From / OrderBook.Day == now / OrderBook.Day, PlaceName(spot)));
         }
-        else if (id == _rat.Who && _rat.Decide(word, now) != null)
+        else if (id == _rat.Who && _rat.Test is var test && _rat.Decide(word, now) != null)
         {
-            if (word == Word.CutOff) _trust.Forget(id);
+            if (word == Word.CutOff && !test) _trust.Forget(id);
             LoggerInstance.Msg($"{contact.Voice.Name}: {word}.");
-            _testRat = false;
             contact.TextEnd(Voices.Decided(id, word));
         }
         else return;
@@ -155,10 +167,10 @@ public sealed partial class VipOrdersMod
     private void StartRat(RatTest test)
     {
         if (!MakeRoom()) return;
-        var ids = Voices.Regulars.Select(v => v.Id).Where(id => id != _rat.State.Agent).ToArray();
-        if (_rat.Bait != null || !_testRat || _rat.Who == null || _rat.Caught)
+        var ids = Voices.Regulars.Select(v => v.Id).Where(id => id != _rat.Saved.Agent && !_rat.Saved.Gone.ContainsKey(id)).ToArray();
+        if (ids.Length == 0) { Notify(Popups.CantYet); return; }
+        if (_rat.Bait != null || !_rat.Test || _rat.Who == null || _rat.Caught)
         {
-            _testRat = true;
             SendPoliceHome();
             _rat.Plant(ids[_rng.Next(ids.Length)]);
         }
@@ -171,7 +183,8 @@ public sealed partial class VipOrdersMod
             Publish();
             return;
         }
-        AnswerRat(test == RatTest.BaitRat ? rat : ids.First(id => id != rat), Word.Bait);
+        var other = Suspects().FirstOrDefault(id => id != rat && _rat.CanBait(id, Suspects()));
+        AnswerRat(test == RatTest.BaitRat || other == null ? rat : other, Word.Bait);
     }
 
     /// <summary>For the test key: somewhere to watch from.</summary>
@@ -195,10 +208,12 @@ public sealed partial class VipOrdersMod
     /// <summary>Tells this player what's new about the rat.</summary>
     private void StakeoutTick()
     {
-        _stakeout = IsHost ? Stakeout.Of(_rat) : Wire.ReadStakeout(_link.Stakeout);
+        _stakeout = IsHost ? Stakeout.Of(_rat, _baitOver) : Wire.ReadStakeout(_link.Stakeout);
         if (_stakeout is not { } s) return;
         if (s.Spot != "" && s.Id != _toldStakeout) { _toldStakeout = s.Id; Notify(Popups.Stakeout); }
-        if (Watching is { } now && now.Id != _toldInPlace) { _toldInPlace = now.Id; Notify(Popups.InPlace(Voices.Get(now.Contact).Name)); }
+        if (Watching is { } now && now.Id != _toldInPlace) { _toldInPlace = now.Id; Notify(Popups.InPlace(Voices.Get(now.Contact).Name, Settings.CallOutKey.ToString())); }
+        if (_toldOver != null && s.Over != _toldOver && s.Over != "") Notify(Popups.StakeoutOver(s.Over));
+        _toldOver = s.Over;
         if (s.Caught != _toldCaught)
         {
             _toldCaught = s.Caught;
@@ -212,7 +227,7 @@ public sealed partial class VipOrdersMod
     /// <summary>What each client says when a player talks to them.</summary>
     private void SetTalk()
     {
-        foreach (var id in Voices.Regulars.Select(v => v.Id).Append(Voices.Stranger.Id))
+        foreach (var id in Voices.Regulars.Concat(Voices.Crowd).Select(v => v.Id).Append(Voices.Stranger.Id))
             VipContact.Find(id)?.SetTalk(_order is { Stage: Stage.Open } order && order.Each().Any(o => o.Contact == id) || _flyer?.Order()?.Contact == id);
     }
 }

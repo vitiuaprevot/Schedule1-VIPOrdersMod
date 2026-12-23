@@ -27,24 +27,24 @@ public static class Wire
     public static string Write(HandoverRequest r) => Join(Text(r.RequestId), Text(r.OrderId), Text(r.Seller), r.Units, List(r.Products), Text(r.Contact));
     public static string Write(HandoverResult r) => Join(Text(r.RequestId), Text(r.Seller), (int)r.Outcome, r.Units, r.Pay);
 
-    public static string Write(Stakeout s) => Join(Text(s.Id), Text(s.Contact), Text(s.Spot), s.From, s.Until, Text(s.Caught));
+    public static string Write(Stakeout s) => Join(Text(s.Id), Text(s.Contact), Text(s.Spot), s.From, s.Until, Text(s.Caught), Text(s.Over));
 
     public static Stakeout? ReadStakeout(string? s) =>
-        Split(s, 6, out var p) && int.TryParse(p[3], out var from) && int.TryParse(p[4], out var until)
-            ? new Stakeout(Read(p[0]), Read(p[1]), Read(p[2]), from, until, Read(p[5])) : null;
+        Split(s, 7, out var p) && int.TryParse(p[3], out var from) && int.TryParse(p[4], out var until)
+            ? new Stakeout(Read(p[0]), Read(p[1]), Read(p[2]), from, until, Read(p[5]), Read(p[6])) : null;
 
     public static string Write(SharedParty p) =>
-        Join(Text(p.Id), (int)p.Phase, Text(p.Host), Text(p.Spot), p.From, p.Until, Text(p.Up), p.Calls, Text(p.Raid), List(p.Guests.Select(Write).ToArray()));
+        Join(Text(p.Id), (int)p.Phase, Text(p.Host), Text(p.Spot), p.From, p.Until, Text(p.Up), p.Calls, Text(p.Raid), List(p.Guests.Select(Write).ToArray()), p.Hype, Text(p.Show));
 
     // Goes inside a list, so everything in it is escaped once more.
     private static string Write(Guest g) => Join(Text(g.Contact), List(g.Wanted), List(g.Banned), g.Amount, g.Pay, g.Served ? 1 : 0);
 
     public static SharedParty? ReadParty(string? s)
     {
-        if (!Split(s, 10, out var p) || !int.TryParse(p[1], out var phase) || !Enum.IsDefined(typeof(Phase), phase) || !int.TryParse(p[4], out var from)
-            || !int.TryParse(p[5], out var until) || !int.TryParse(p[7], out var calls)) return null;
+        if (!Split(s, 12, out var p) || !int.TryParse(p[1], out var phase) || !Enum.IsDefined(typeof(Phase), phase) || !int.TryParse(p[4], out var from)
+            || !int.TryParse(p[5], out var until) || !int.TryParse(p[7], out var calls) || !int.TryParse(p[10], out var hype)) return null;
         var guests = ReadList(p[9]).Select(ReadGuest).ToArray();
-        return guests.Any(g => g == null) ? null : new SharedParty(Read(p[0]), (Phase)phase, Read(p[2]), Read(p[3]), from, until, Read(p[6]), calls, Read(p[8]), guests!);
+        return guests.Any(g => g == null) ? null : new SharedParty(Read(p[0]), (Phase)phase, Read(p[2]), Read(p[3]), from, until, Read(p[6]), calls, Read(p[8]), guests!, hype, Read(p[11]));
     }
 
     private static Guest? ReadGuest(string s) =>

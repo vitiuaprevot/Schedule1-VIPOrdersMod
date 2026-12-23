@@ -36,9 +36,10 @@ public sealed class Trust
     /// <summary>
     /// Who warns the crew about this order, or null. Friends hear about most bad clients, and now and then they worry about a good one.
     /// </summary>
-    public string? Warner(Random rng, Order order)
+    /// <param name="away">Regulars who aren't around now.</param>
+    public string? Warner(Random rng, Order order, IReadOnlyCollection<string>? away = null)
     {
-        var friends = _deals.Keys.Where(id => IsFriend(id) && !order.Has(id)).OrderBy(id => id, StringComparer.Ordinal).ToList();
+        var friends = _deals.Keys.Where(id => IsFriend(id) && !order.Has(id) && away?.Contains(id) != true).OrderBy(id => id, StringComparer.Ordinal).ToList();
         if (friends.Count == 0 || rng.NextDouble() >= (order.Trap() != null ? 0.6 : 0.08)) return null;
         return friends[rng.Next(friends.Count)];
     }

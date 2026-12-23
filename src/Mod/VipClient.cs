@@ -32,7 +32,8 @@ public abstract class VipContact : NPC
     internal Voice Voice => Voices.Get(VoiceId);
 
     /// <summary>Where they stand when there's no meetup, side by side.</summary>
-    internal Vector3 Home => new(-50f + 1.5f * (Voices.Regulars.ToList().FindIndex(v => v.Id == VoiceId) + 1), 1.06f, 70f);
+    internal Vector3 Home => Voices.Crowd.ToList().FindIndex(v => v.Id == VoiceId) is >= 0 and var goer
+        ? new(-50f + 1.5f * goer, 1.06f, 72f) : new(-50f + 1.5f * (Voices.Regulars.ToList().FindIndex(v => v.Id == VoiceId) + 1), 1.06f, 70f);
 
     public override bool IsPhysical => true;
 
@@ -110,10 +111,10 @@ public abstract class VipContact : NPC
                 reply.callback = (Action)(() => Replied?.Invoke(this, word));
     }
 
-    internal void Say(string text) => MelonLoader.MelonCoroutines.Start(SayOnceFree(text));
+    internal void Say(string text, float seconds = 8f) => MelonLoader.MelonCoroutines.Start(SayOnceFree(text, seconds));
 
     // Spoken lines can't be read behind the conversation box, so wait for it to close.
-    private System.Collections.IEnumerator SayOnceFree(string text)
+    private System.Collections.IEnumerator SayOnceFree(string text, float seconds)
     {
         for (float waited = 0; waited < 3f; waited += Time.unscaledDeltaTime)
         {
@@ -121,7 +122,7 @@ public abstract class VipContact : NPC
             if (gameObject == null) yield break;
             if (waited > 0.25f && !Dialogue.IsDialogueInProgress) break;
         }
-        Dialogue.ShowWorldText(text, 8f);
+        Dialogue.ShowWorldText(text, seconds);
     }
 
     /// <param name="question">The one question, or null once it's been asked.</param>

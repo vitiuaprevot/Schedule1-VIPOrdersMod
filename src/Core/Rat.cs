@@ -31,10 +31,13 @@ public sealed class Rat
     private const int Opens = 18 * 60, Closes = 21 * 60, TooLateToday = 17 * 60, TestLasts = 180;
     private const int QuietDays = 10, GoneDays = 14, TurnedOrders = 6, CutOffOrders = 3;
 
-    public Rat(RatState? saved = null)
+    private RatState? _real; // while a test rat is about
+
+    /// <param name="bought">The regulars who've bought something, if known. Anyone else can't be the rat: before 0.12, test ones were saved too.</param>
+    public Rat(RatState? saved = null, IReadOnlyCollection<string>? bought = null)
     {
         var s = saved ?? new RatState();
-        bool real = IsRegular(s.Who);
+        bool real = IsRegular(s.Who) && bought?.Contains(s.Who!) != false;
         State = s with
         {
             Who = real ? s.Who : null,
@@ -48,13 +51,19 @@ public sealed class Rat
     }
 
     public RatState State { get; private set; }
+    /// <summary>What belongs in the save. A test never does.</summary>
+    public RatState Saved => _real ?? State;
+
+    /// <summary>Whether the rat came from a test key.</summary>
+    public bool Test => _real != null;
+
     public string? Who => State.Who;
     public bool Suspected => State.Suspected;
     public bool Caught => State.Caught;
     public Bait? Bait => State.Bait;
 
     /// <summary>How many times as likely a cop is.</summary>
-    public double Cops => State.Calm > 0 ? 0.25 : Who != null ? 1.5 : 1;
+    public double Cops => Saved.Calm > 0 ? 0.25 : Saved.Who != null ? 1.5 : 1;
 
     /// <summary>Only the rat brings police to a fake meetup.</summary>
     public bool PoliceCome => Bait != null && Bait.Contact == Who;
@@ -69,7 +78,19 @@ public sealed class Rat
     }
 
     /// <summary>For the test key: this one, straight away.</summary>
-    public void Plant(string who) => State = new RatState { Who = who, Suspected = true };
+    public void Plant(string who)
+    {
+        _real ??= State;
+        State = new RatState { Who = who, Suspected = true, Gone = _real.Gone };
+    }
+
+    /// <summary>Back to how things really are.</summary>
+    public void EndTest()
+    {
+        if (_real == null) return;
+        State = _real;
+        _real = null;
+    }
 
     /// <summary>Counts an order coming in.</summary>
     public void Ordered() => State = State with { Calm = Math.Max(0, State.Calm - 1), Orders = Who == null ? 0 : State.Orders + 1 };
@@ -80,7 +101,7 @@ public sealed class Rat
     public (string Teller, string Suspect)? Gossip(Random rng, IReadOnlyCollection<string> known, bool trouble)
     {
         if (Who == null || Caught || !(trouble || !Suspected && State.Orders >= 2)) return null;
-        var all = Around(known, int.MaxValue);
+        var all = Around(known, int.MinValue);
         if (all.Count < 2 || !all.Contains(Who)) return null;
         State = State with { Suspected = true };
         var teller = all[rng.Next(all.Count)];
@@ -127,6 +148,7 @@ public sealed class Rat
     public string? Decide(Word word, int now)
     {
         if (!Caught || Who is not { } who || word is not (Word.Turn or Word.CutOff)) return null;
+        if (Test) { EndTest(); return who; }
         var gone = new Dictionary<string, int>(State.Gone);
         if (word == Word.CutOff) gone[who] = now + GoneDays * OrderBook.Day;
         State = new RatState
@@ -149,7 +171,8 @@ public sealed class Rat
 }
 
 /// <summary>What the other player may know: the fake meetup, and the rat once they're caught.</summary>
-public sealed record Stakeout(string Id, string Contact, string Spot, int From, int Until, string Caught)
+public sealed record Stakeout(string Id, string Contact, string Spot, int From, int Until, string Caught, string Over = "")
 {
-    public static Stakeout Of(Rat rat) => new(rat.Bait?.Id ?? "-", rat.Bait?.Contact ?? "", rat.Bait?.Spot ?? "", rat.Bait?.From ?? 0, rat.Bait?.Until ?? 0, rat.Caught ? rat.Who! : "");
+    /// <param name="over">How the last fake meetup ended: its id, and why.</param>
+    public static Stakeout Of(Rat rat, string over = "") => new(rat.Bait?.Id ?? "-", rat.Bait?.Contact ?? "", rat.Bait?.Spot ?? "", rat.Bait?.From ?? 0, rat.Bait?.Until ?? 0, rat.Caught ? rat.Who! : "", over);
 }

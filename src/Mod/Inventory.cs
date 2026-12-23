@@ -4,6 +4,7 @@ using Il2CppScheduleOne.ItemFramework;
 using Il2CppScheduleOne.Money;
 using Il2CppScheduleOne.PlayerScripts;
 using Il2CppScheduleOne.Product;
+using Il2CppScheduleOne.Product.Packaging;
 using VipOrders.Core;
 
 namespace VipOrders;
@@ -32,6 +33,23 @@ internal static class Inventory
     private static readonly List<ItemInstance> Stolen = new(), Owed = new();
 
     public static void Forget() { Stolen.Clear(); Owed.Clear(); }
+    /// <summary>For the save. A robber is gone after loading, so what they took counts as coming back too.</summary>
+    public static Parcel[] Missing() => Owed.Concat(Stolen).Select(i => i.Cast<ProductItemInstance>())
+        .Select(p => new Parcel(p.ID, p.PackagingID ?? "", (int)p.Quality, p.Quantity)).ToArray();
+
+    public static void Restore(Parcel[]? parcels)
+    {
+        foreach (var parcel in parcels ?? System.Array.Empty<Parcel>())
+        {
+            if (parcel?.Product == null || Il2CppScheduleOne.Registry.GetItem(parcel.Product)?.TryCast<ProductDefinition>() is not { } product
+                || Il2CppScheduleOne.Registry.GetItem(parcel.Packaging ?? "")?.TryCast<PackagingDefinition>() is not { } packaging) continue;
+            var item = product.GetDefaultInstance(System.Math.Max(1, parcel.Count)).Cast<ProductItemInstance>();
+            item.SetQuality((EQuality)System.Math.Clamp(parcel.Quality, 0, 4));
+            item.SetPackaging(packaging);
+            Owed.Add(item);
+        }
+    }
+
     public static void RobberBeaten() { Owed.AddRange(Stolen); Stolen.Clear(); }
     public static void RobberGone() => Stolen.Clear();
 

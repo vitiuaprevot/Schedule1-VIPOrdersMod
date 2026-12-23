@@ -100,6 +100,13 @@ internal sealed class GameFacts : IKitchen
             : spots[rng.Next(spots.Count)]).StaticGUID;
     }
 
+    /// <summary>Like <see cref="PickSpot"/>, but with room for a crowd.</summary>
+    public static string? PickPartySpot(System.Random rng, Vector3? near = null)
+    {
+        var spots = Quiet(Spots(true).GroupBy(s => s.StaticGUID).Select(g => g.First())).OrderBy(s => near is { } point ? Vector3.Distance(s.CustomerStandPoint.position, point) : rng.Next());
+        return spots.FirstOrDefault(s => PartyFloor.At(s.StaticGUID) != null)?.StaticGUID;
+    }
+
     // Somewhere no ordinary customer is due, if there is one, so two people don't stand on the same spot.
     private static List<DeliveryLocation> Quiet(IEnumerable<DeliveryLocation> spots)
     {

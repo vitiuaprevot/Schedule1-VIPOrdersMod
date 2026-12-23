@@ -32,6 +32,7 @@ internal static class Robber
         if (place.FromClient == 0) return false;
         _spot = new Vector3(place.X, place.Y, place.Z);
         _goon = pool.SpawnGoon(_spot);
+        Hideouts.Wake(_goon); // the pool may hold one who was knocked out earlier
         _placedAt = Time.time;
         Hideouts.Log($"A robber is waiting at {_spot:F1}, {place.FromClient:F0} m from the client ({place.Cover}).");
         return _goon != null;

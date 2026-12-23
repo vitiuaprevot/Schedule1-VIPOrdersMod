@@ -4,7 +4,7 @@ A mod for [Schedule I](https://store.steampowered.com/app/3164500/Schedule_I/) w
 
 This is an unofficial fan-made mod. It isn't made or supported by the game's developer.
 
-**Status: 0.11.1 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers, tails, two-person jobs, the rat and parties are in. It's been tested in the game with one player. Parties are the newest part and may still change. Co-op hasn't been tried with two real players yet, so back up your saves first. **Co-op didn't work in any version before 0.10.0,** so everyone needs this one.
+**Status: 0.12.0 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers, tails, two-person jobs, the rat and parties are in. It's been tested in the game with one player. Co-op hasn't been tried with two real players yet, so back up your saves first. **Co-op didn't work in any version before 0.10.0,** so everyone needs this one.
 
 ## How it works
 
@@ -22,16 +22,18 @@ This is an unofficial fan-made mod. It isn't made or supported by the game's dev
 - **Or a robber:** about 1 in 10 clients has someone out of uniform waiting nearby. Hand it over and they attack. Knock them out within 90 seconds and you get your product back, but they get away if you run too far, get arrested or go down. Knock them out first and the client leaves, at no cost.
 - **Watch your back:** after some real deals, someone follows the seller. Get far away to lose them. Lead them to a property you own and your next three orders are twice as likely to be cops.
 - **One of your regulars may be a rat.** Now and then one starts talking to the police, and cops turn up more often. Another regular will text you who they suspect, but they can be wrong.
-- **Catch the rat with bait:** between orders, text a regular "Got something big. Meet me?". They wait at a deal spot from 6pm to 9pm. Watch from at least 15 metres away. If they're the rat, one or two officers are hiding nearby: look at one and press **G** to prove it. Get too close and they leave. If nobody's hiding, they're clean, but being stood up costs you some of their trust.
+- **Catch the rat with bait:** once someone has texted you who they suspect, and between orders, text a regular "Got something big. Meet me?". They wait at a deal spot from 6pm to 9pm. Watch from at least 15 metres away. If they're the rat, one or two officers are hiding nearby: look at one and press **G** to prove it. Get too close and they leave. If nobody's hiding, they're clean, but being stood up costs you some of their trust.
 - **Then you decide:** "You work for me now" feeds the police lies, so far fewer cops for your next six orders, but they could turn again. "We're done" means fewer cops for three orders, and they don't come back for two weeks.
-- **Parties (new, still being tried out):** once three regulars have bought from you, one of them may throw a party instead of ordering, at most once a week. The invitation lists what each guest wants. Say yes and be there the next day between 5pm and 9pm, which is four real minutes. Up to four guests each want their own order, one after the other, so whoever's up tells you.
-- **Watch the door:** once the first guest is served, a cop walks over, two or three times in all. Look at him and press **G** before he gets there and he leaves. Miss him and it's a raid: the party's over and everyone nearby is wanted. Best with one of you serving and the other watching. Serve everyone for 25% extra and their trust. Serve nobody and the host trusts you less.
+- **Parties:** once three regulars have bought from you, one of them may throw a party instead of ordering, at most once a week. The invitation lists what each guest wants. Say yes and be there the next day between 5pm and 9pm, which is four real minutes. About ten people turn up, with a jukebox you can hear from down the street and coloured lights. Three or four of them are regulars who each want their own order, one after the other, so whoever's up tells you. The rest come to dance, drink and talk.
+- **Hype:** every order you hand over gets the party going: louder music, more people, more dancing. Keep someone waiting for more than 30 seconds and it drops, and people go home.
+- **The big finish:** serve every regular while the hype is up and the whole place dances. The host pays you 25% extra, and two people from the crowd want to buy too, for half as much again as usual. Bring some spare product. The music plays on for a while after the last one.
+- **Watch the door:** once the first guest is served, a cop walks over, usually twice. It's once if things are calm with the police, and three times if one of the guests is the rat. Look at him and press **G** before he gets there and he leaves. It takes him 10 to 25 seconds. Miss him and it's a raid: the music cuts out, everyone runs, and any player nearby is wanted. Best with one of you serving and the other watching. Serve all the regulars and they trust you more. Serve nobody and the host trusts you less.
 - **Call it off** by text if you don't like it. That's free if it was a cop or a robber, but counts as a missed deadline if the client was real. They'll tell you which.
 - **Plans change:** about 1 in 4 meetups move to a new place when you first get close.
 - **Two-person jobs:** with two or more players in the game, about 1 in 4 orders from level 2 has two clients at two places far apart, each wanting half. Hand over both within 30 in-game minutes (about 30 seconds) of each other for 50% extra. Slower than that, or alone, the second half still pays its normal price. If it's a trap, only one of the two clients is bad.
 - **In co-op,** either player can answer the texts, hand over the order and get paid. The first answer counts.
 
-Your orders are kept with the host's save. Removing the mod loses only the current order and your level.
+Your orders are kept with the host's save, and so is product a robber took from the host. If a robber takes something from another player, they lose it if they leave before getting it back. Removing the mod loses the current order, your level, your regulars' trust, the rat and any party. The rest of your save isn't touched.
 
 ## Install
 
@@ -43,15 +45,15 @@ Everyone in the game needs the same version of all of these. If your VIP Orders 
 
 Versions before 0.10.0 also needed `SteamNetworkLib.dll` in `UserLibs`. This one doesn't.
 
-The first order arrives the day after you load a save with the mod. To test it sooner, turn on `TestKeys` (see Settings) and the host can press these. Test orders pay out, but don't change your level or delay real orders. Each key replaces the last test, but never a real order:
+The first order arrives the day after you load a save with the mod. To test it sooner, turn on `TestKeys` (see Settings) and the host can press these. Test orders pay out, but don't change your level or delay real orders. Each key replaces the last test, but never a real order. No real orders come in while a test one is open:
 
 - **F6** to jump to the client once you've said yes, or to the robber during a fight, and **Shift+F6** to knock the robber out
 - **F7** for an easy order: 5 units with Calming, which OG Kush already has. The client waits at the nearest deal spot, at any hour
 - **Shift+F7** for a real order, also nearby and at any hour. **Ctrl+F7** for a rush order, with a warning from a regular
 - **F8** for an undercover cop, who asks for something you're carrying (5 units, packaged). **Shift+F8** for one who changes the meeting place
-- **F10** for a robber, who also asks for something you're carrying. **Shift+F10** to be followed
+- **F10** for a robber, who also asks for something you're carrying. **Shift+F10** to be followed: stand outside and wait about 15 seconds. To lose them, stay more than 60 metres away for 20 seconds
 - **F5** for a two-person job, which you can do alone by pressing **F6** to jump between the clients. **Shift+F5** for one where one of the clients is bad
-- **Ctrl+F5** for a party, starting now at the nearest deal spot. Each guest wants 2 units of something you're carrying, or a jar if you only have jars, so bring 8 baggies or 4 jars. Do this one between 4pm and 9pm too
+- **Ctrl+F5** for a party, starting now at the nearest deal spot. Each guest wants 2 units of something you're carrying, or a jar if you only have jars, so bring 12 baggies or 6 jars, which is enough for the two extra buyers too. Do this one between 4pm and 9pm too
 - **F11** to make a regular the rat, and get a text about it. **Shift+F11** for a fake meetup with the rat, starting now, and **Ctrl+F11** for one with someone innocent. Then **F6** takes you to a place to watch from. Do these between 4pm and 9pm, because of the police curfew
 - **F9** to write where you're standing to the log, and **Shift+F9** to go to someone who's hiding
 
@@ -68,6 +70,7 @@ Saves are in `%USERPROFILE%\AppData\LocalLow\TVGS\Schedule I\Saves`.
 
 ## What changed
 
+- **0.12.0:** parties are now real parties: about ten people, music, lights, dancing, hype, a big finish with two extra buyers, and raids where everyone runs. You can now call someone out through a fence or a window. Product a robber took is kept if you save and quit before getting it back. Many smaller fixes to the rat, trust, stakeouts, pausing and pop-ups.
 - **0.11.1:** a test key now replaces the last test instead of doing nothing, and a pop-up says why when it can't. The test party also works if you only carry jars.
 - **0.11.0:** parties, as a first version. Fixed: after loading a save, reply buttons could also show up in the Unknown Number's chat, where they did nothing.
 - **0.10.0:** the rat. Fixed: co-op never connected, so the other player saw no orders. The mod now uses the game's own lobby and no longer needs SteamNetworkLib. Clients no longer ask for an order when there isn't one.

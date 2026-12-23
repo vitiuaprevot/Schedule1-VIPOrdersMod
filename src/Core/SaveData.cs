@@ -3,6 +3,9 @@ using System.Collections.Generic;
 
 namespace VipOrders.Core;
 
+/// <summary>Some packaged product.</summary>
+public sealed record Parcel(string Product, string Packaging, int Quality, int Count);
+
 /// <summary>What's kept with the host's save.</summary>
 public sealed class SaveData
 {
@@ -23,10 +26,13 @@ public sealed class SaveData
     /// <summary>How many good deals each regular has had, see <see cref="Core.Trust"/>.</summary>
     public Dictionary<string, int> Trust { get; set; } = new();
 
+    /// <summary>What a robber took and the host hasn't got back yet.</summary>
+    public Parcel[] Owed { get; set; } = Array.Empty<Parcel>();
+
     public RatState? Rat { get; set; }
     public PartyState? Party { get; set; }
 
-    public static SaveData From(OrderBook book, Dictionary<string, string[]> lastOrders, Trust? trust = null, Rat? rat = null, Party? party = null) => new()
+    public static SaveData From(OrderBook book, Dictionary<string, string[]> lastOrders, Trust? trust = null, Rat? rat = null, Party? party = null, Parcel[]? owed = null) => new()
     {
         Order = book.Current,
         Stage = book.Stage,
@@ -38,7 +44,8 @@ public sealed class SaveData
         Watched = book.History.Watched,
         LastOrders = new Dictionary<string, string[]>(lastOrders),
         Trust = trust?.Deals ?? new(),
-        Rat = rat?.State,
+        Owed = owed ?? Array.Empty<Parcel>(),
+        Rat = rat?.Saved,
         Party = party?.State
     };
 
