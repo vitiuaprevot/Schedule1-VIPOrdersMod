@@ -161,6 +161,26 @@ Check("no products, no order", OrderMaker.Make(new FakeKitchen(new(), ["cola"]),
 Check("a new crew gets an easier order", OrderMaker.Make(new FakeKitchen(new() { ["weed"] = ["calm"] }, []), Levels.Get(5), rng) is { Amount: 5, Wanted: ["calm"], Ingredients: [] });
 Check("nothing with effects, no order", OrderMaker.Make(new FakeKitchen(new() { ["weed"] = [] }, []), Levels.Get(5), rng) == null);
 
+// How they text
+
+string Named(string id) => id switch { "calm" => "Calming", "glow" => "Glowing", _ => "Spicy" };
+var big = Make() with { Wanted = ["calm", "glow"], Banned = ["spicy"], Amount = 15, Pay = 2340, Days = 2 };
+bool Has(string text, params string[] parts) => parts.All(p => text.Contains(p, StringComparison.OrdinalIgnoreCase)) && !text.Contains('{');
+var everyone = Voices.Regulars.Append(Voices.Stranger).ToList();
+Check("five regulars and a stranger, all different", Voices.Regulars.Count == 5 && everyone.Select(v => v.Id).Distinct().Count() == 6 && everyone.Select(v => v.Offer).Distinct().Count() == 6);
+Check("every offer says what, how much and the pay", everyone.All(v => Has(Voices.Offer(big with { Contact = v.Id }, Named), "15", "2,340", "Calming", "Glowing", "Spicy", "2 days")));
+Check("nothing banned means it isn't mentioned", everyone.All(v => !Voices.Offer(big with { Contact = v.Id, Banned = [] }, Named).Contains("no ", StringComparison.OrdinalIgnoreCase)));
+Check("details say where and when", everyone.All(v => Has(Voices.Details(big with { Contact = v.Id }, "behind the diner"), "behind the diner", "4pm", "midnight")));
+Check("Marlow never uses capitals", new[] { Voices.Offer(big with { Contact = "vip_marlow" }, Named), Voices.Details(big with { Contact = "vip_marlow" }, "Behind the Diner"), Voices.Get("vip_marlow").Missed }.All(t => t == t.ToLowerInvariant()));
+Check("an unknown contact is treated as a stranger", Voices.Get("who?") == Voices.Stranger);
+int regulars = 0; bool repeated = false; string? lastOne = null;
+for (int i = 0; i < 10000; i++)
+{
+    var v = Voices.Pick(rng, lastOne);
+    if (v != Voices.Stranger) { regulars++; repeated |= v.Id == lastOne; lastOne = v.Id; }
+}
+Check($"about half are regulars ({regulars / 100}%), never the same one twice running", regulars is > 4700 and < 5300 && !repeated);
+
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;
 
