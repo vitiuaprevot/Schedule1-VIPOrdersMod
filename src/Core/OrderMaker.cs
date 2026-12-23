@@ -47,11 +47,22 @@ public static class OrderMaker
             if (effects.Distinct().Count() < level.Wanted) continue;
             var wanted = Some(effects, level.Wanted, rng);
             var banned = Some(known.Except(effects), level.Banned, rng);
-            int pay = Math.Max(10, (int)Math.Round(kitchen.Value(product, effects) * level.Amount * level.Pay / 10) * 10);
-            return new Recipe(wanted, banned, level.Amount, pay, level.Days, product, ingredients);
+            return new Recipe(wanted, banned, level.Amount, Pay(kitchen, product, effects, level), level.Days, product, ingredients);
         }
         return null;
     }
+
+    /// <summary>A level 1 order for one effect that a product already has without mixing, or null.</summary>
+    public static Recipe? Easy(IKitchen kitchen, string effect)
+    {
+        var level = Levels.Get(1);
+        var product = kitchen.Products.FirstOrDefault(p => kitchen.Start(p).Contains(effect));
+        return product == null ? null : new Recipe(new[] { effect }, Array.Empty<string>(), level.Amount,
+            Pay(kitchen, product, kitchen.Start(product), level), level.Days, product, Array.Empty<string>());
+    }
+
+    private static int Pay(IKitchen kitchen, string product, IReadOnlyList<string> effects, Level level) =>
+        Math.Max(10, (int)Math.Round(kitchen.Value(product, effects) * level.Amount * level.Pay / 10) * 10);
 
     private static string[] Some(IEnumerable<string> from, int count, Random rng) =>
         from.Distinct().OrderBy(_ => rng.Next()).Take(count).ToArray();

@@ -4,7 +4,7 @@ A mod for [Schedule I](https://store.steampowered.com/app/3164500/Schedule_I/) w
 
 This is an unofficial fan-made mod. It isn't made or supported by the game's developer.
 
-**Status: 0.2.2 is a test version.** Orders, levels, regulars and saving are in. It hasn't been fully tested in the game yet, and co-op hasn't been confirmed, so back up your saves first.
+**Status: 0.2.3 is a test version.** Orders, levels, regulars and saving are in. It hasn't been fully tested in the game yet, and co-op hasn't been confirmed, so back up your saves first.
 
 ## How it works
 
@@ -27,7 +27,8 @@ Everyone in the game needs the same version of all of these. You need the normal
 
 The first order arrives the day after you load a save with the mod. To test it sooner, the host can press:
 
-- **F7** for a real order at the nearest deal spot, open at any hour
+- **F7** for an easy order: 5 units with Calming, which OG Kush already has. The client waits at the nearest deal spot, at any hour
+- **Shift+F7** for a real order, also nearby and at any hour
 - **F8** for an undercover cop, who asks for something you're carrying (5 units, packaged)
 - **F9** to write where you're standing to the log
 

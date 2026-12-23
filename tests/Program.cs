@@ -224,6 +224,12 @@ Check("wrong product", Refusal.Say(fussy, 20, 0, Shown) == "That's not what I as
 Check("not enough", Refusal.Say(fussy, 20, 3, Shown) == "You've only got 3 of what I want. I need 5.");
 Check("can't make the exact amount", Refusal.Say(fussy, 20, 20, Shown) == "I need exactly 5, and I'm not splitting your packages.");
 
+// Easy test orders
+
+var shelf = new FakeKitchen(new() { ["sour"] = ["wired"], ["kush"] = ["calm"] }, ["cola"]);
+Check("an easy order needs no mixing", OrderMaker.Easy(shelf, "calm") is { Wanted: ["calm"], Banned: [], Amount: 5, Product: "kush", Ingredients: [], Pay: > 0 });
+Check("but only if they have the product", OrderMaker.Easy(shelf, "sleepy") == null);
+
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;
 

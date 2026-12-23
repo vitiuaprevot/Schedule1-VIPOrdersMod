@@ -17,11 +17,11 @@ namespace VipOrders;
 
 /// <summary>
 /// The host's game makes the orders and decides every handover. The other player's game shows the order and asks.
-/// Test keys for the host: F7 a real order, F8 a cop, F9 writes down where you're standing.
+/// Test keys for the host: F7 an easy order (Calming), Shift+F7 a real one, F8 a cop, F9 writes down where you're standing.
 /// </summary>
 public sealed class VipOrdersMod : MelonMod
 {
-    public const string Version = "0.2.2";
+    public const string Version = "0.2.3";
     private const float LeaveDistance = 30f;
 
     private readonly System.Random _rng = new();
@@ -72,7 +72,7 @@ public sealed class VipOrdersMod : MelonMod
         if (!_inGame || GamePlayer.Local == null) return;
         if (_ready && IsHost && Keyboard.current is { } keys)
         {
-            if (keys.f7Key.wasPressedThisFrame) Safely("start an order", () => StartOrder(true, false));
+            if (keys.f7Key.wasPressedThisFrame) Safely("start an order", () => StartOrder(true, false, !keys.shiftKey.isPressed));
             if (keys.f8Key.wasPressedThisFrame) Safely("start a cop order", () => StartOrder(true, true));
             if (keys.f9Key.wasPressedThisFrame) LoggerInstance.Msg($"You're at {GamePlayer.Local.transform.position:F2}.");
         }
@@ -128,7 +128,7 @@ public sealed class VipOrdersMod : MelonMod
         Publish();
     }
 
-    private void StartOrder(bool test, bool cop)
+    private void StartOrder(bool test, bool cop, bool easy = false)
     {
         if (_link.VersionProblem() is { } problem)
         {
@@ -150,6 +150,7 @@ public sealed class VipOrdersMod : MelonMod
             LoggerInstance.Warning($"Can't make an order yet (mix: {recipe != null}, place: {spot != null}, client: {contact != null}).");
             return;
         }
+        if (easy) recipe = OrderMaker.Easy(kitchen, "calming") ?? recipe;
         // A cop test order takes whatever the host is already carrying.
         if (cop && Inventory.AnyEffect() is { } carried) recipe = recipe with { Wanted = new[] { carried }, Banned = Array.Empty<string>() };
 
