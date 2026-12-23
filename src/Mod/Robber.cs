@@ -19,7 +19,7 @@ internal static class Robber
     private static CartelGoon? _goon;
     private static Vector3 _spot;
     private static Player? _seller;
-    private static float _until, _chaseAgainAt;
+    private static float _until, _chaseAgainAt, _placedAt;
 
     /// <summary>Puts a robber near the client. False if none is free or there's nowhere to stand.</summary>
     public static bool Hide(VipContact client, Vector3 stand, System.Random rng)
@@ -31,6 +31,8 @@ internal static class Robber
         if (place.FromClient == 0) return false;
         _spot = new Vector3(place.X, place.Y, place.Z);
         _goon = pool.SpawnGoon(_spot);
+        _placedAt = Time.time;
+        Hideouts.Log($"A robber is waiting at {_spot:F1}, {place.FromClient:F0} m from the client ({place.Cover}).");
         return _goon != null;
     }
 
@@ -38,11 +40,7 @@ internal static class Robber
     public static bool Hold(Vector3 stand)
     {
         if (_goon == null || !_goon.IsConscious) return false;
-        if (_goon.Behaviour.CombatBehaviour.Active) return true;
-        float strayed = Vector3.Distance(_goon.transform.position, _spot);
-        if (strayed > 6f) _goon.Movement.Warp(_spot);
-        else if (strayed > 1.5f) _goon.Movement.SetDestination(_spot);
-        else _goon.Movement.FacePoint(stand, 0.5f);
+        Hideouts.KeepAt(_goon, _spot, stand, Time.time - _placedAt < 5f);
         return true;
     }
 

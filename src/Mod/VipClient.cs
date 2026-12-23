@@ -106,34 +106,40 @@ public abstract class VipContact : NPC
     }
 
     /// <param name="question">The one question, or null once it's been asked.</param>
-    internal void TextOffer(string text, string? question)
+    /// <param name="still">Checked just before sending, because the other player may have answered in between.</param>
+    internal void TextOffer(string text, string? question, Func<bool> still)
     {
         var replies = new List<Response> { Button(Word.Accept, "I'm in"), Button(Word.Pass, "Pass") };
         if (question != null) replies.Insert(1, Button(Word.Ask, question));
-        Text(text, replies.ToArray());
+        Text(text, still, replies.ToArray());
     }
 
-    internal void TextOpen(string text) => Text(text, Button(Word.CallOff, "Call it off"));
+    internal void TextOpen(string text, Func<bool> still) => Text(text, still, Button(Word.CallOff, "Call it off"));
 
     /// <summary>For when the order's over: old buttons go away.</summary>
     internal void TextEnd(string? text)
     {
         if (Conversation is { AreResponsesActive: true } conversation) conversation.ClearResponses(true);
-        if (text != null) Text(text);
+        if (text != null) TextOnly(text);
     }
+
+    internal void TextOnly(string text) => Text(text, () => true);
+
+    /// <summary>Whether there's anything to tap in this chat.</summary>
+    internal bool HasButtons => Conversation?.currentResponses is { Count: > 0 };
 
     private Response Button(Word word, string text) => new()
     {
         Label = Buttons.First(b => b.Value == word).Key, Text = text, OnTriggered = () => Replied?.Invoke(this, word)
     };
 
-    private void Text(string text, params Response[] replies) => MelonLoader.MelonCoroutines.Start(TextSoon(text, replies));
+    private void Text(string text, Func<bool> still, params Response[] replies) => MelonLoader.MelonCoroutines.Start(TextSoon(text, still, replies));
 
     // The game clears the buttons after a tap, which would take new ones with it if they were sent straight away.
-    private System.Collections.IEnumerator TextSoon(string text, Response[] replies)
+    private System.Collections.IEnumerator TextSoon(string text, Func<bool> still, Response[] replies)
     {
         yield return new WaitForSeconds(1.5f);
-        if (gameObject == null) yield break;
+        if (gameObject == null || !still()) yield break;
         if (replies.Length == 0) SendTextMessage(text);
         else SendTextMessage(text, replies);
     }

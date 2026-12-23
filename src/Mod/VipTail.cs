@@ -4,7 +4,6 @@ using S1API.Entities.Appearances.AccessoryFields;
 using S1API.Entities.Appearances.BodyLayerFields;
 using S1API.Entities.Appearances.CustomizationFields;
 using S1API.Entities.Appearances.FaceLayerFields;
-using MelonLoader;
 using UnityEngine;
 using VipOrders.Core;
 using GamePlayer = Il2CppScheduleOne.PlayerScripts.Player;
@@ -90,7 +89,7 @@ public sealed class VipTail : NPC
             native.Movement.Warp(new Vector3(place.X, place.Y, place.Z));
             _tail = new Tail();
             _away = true;
-            MelonLogger.Msg("Someone started following the seller.");
+            Hideouts.Log("Someone started following the seller.");
             return default;
         }
         float metres = Vector3.Distance(native.transform.position, target);
@@ -99,7 +98,7 @@ public sealed class VipTail : NPC
         {
             native.Movement.Stop();
             Stop();
-            MelonLogger.Msg($"The one following stopped: {end}.");
+            Hideouts.Log($"The one following stopped: {end}.");
             return (end, _client);
         }
         if (Tail.Step(metres) == Pace.Closer)

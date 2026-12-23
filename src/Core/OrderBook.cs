@@ -86,7 +86,7 @@ public sealed class OrderBook
         var order = Current;
         HandoverResult result;
         if (order == null || Stage != Stage.Open || order.Id != request.OrderId || request.Units != order.Amount
-            || !MeetingNow(order, now) || request.Products.Length == 0
+            || order.MovesTo != null || !MeetingNow(order, now) || request.Products.Length == 0
             || !request.Products.All(p => Suits(order.Wanted, order.Banned, effectsOf(p))))
         {
             result = new HandoverResult(request.RequestId, request.Seller, Outcome.Refused, 0, 0);

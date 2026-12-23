@@ -128,6 +128,9 @@ public static class Voices
         _ => Styled(Get(order.Contact), "Seriously? I was legit. That's the last time I wait around for you.")
     };
 
+    /// <summary>When nobody turned up before the deadline.</summary>
+    public static string Missed(Order order) => order.Kind == Kind.Real ? Get(order.Contact).Missed : CalledOff(order);
+
     public static string AfterTail(string id, TailEnd end) => Styled(Get(id), end switch
     {
         TailEnd.Lost => "Someone followed you after our deal. Looks like you lost them. Nice.",

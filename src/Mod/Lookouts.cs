@@ -17,12 +17,15 @@ internal static class Lookouts
 
     private static readonly List<Hider> Hidden = new();
 
+    private static float _placedAt;
+
     /// <summary>Puts one or two officers near the client and says how many. None if there's no officer or nowhere to stand.</summary>
     public static int Hide(VipContact client, Vector3 stand, System.Random rng)
     {
         Release();
         var station = PoliceStation.GetClosestPoliceStation(stand);
         if (station == null) return 0;
+        _placedAt = Time.time;
         foreach (var place in Hideouts.Find(client, stand, rng.Next(1, 3), rng))
         {
             var officer = station.PullOfficer();
@@ -34,7 +37,7 @@ internal static class Lookouts
             officer.AutoDeactivate = false;
             officer.BodySearchChance = 0f;
             officer.Movement.Warp(spot);
-            MelonLogger.Msg($"Sting: an officer is waiting at {spot:F1}, {place.FromClient:F0} m from the client ({place.Cover}).");
+            Hideouts.Log($"An officer is waiting at {spot:F1}, {place.FromClient:F0} m from the client ({place.Cover}).");
         }
         return Hidden.Count;
     }
@@ -45,24 +48,25 @@ internal static class Lookouts
         foreach (var hider in Hidden)
         {
             var officer = hider.Officer;
-            if (officer == null || !officer.IsConscious || officer.PursuitBehaviour.Active) continue;
-            float strayed = Vector3.Distance(officer.transform.position, hider.Spot);
-            if (strayed > 6f) officer.Movement.Warp(hider.Spot); // leaving the station can put them back at its door
-            else if (strayed > 1.5f) officer.Movement.SetDestination(hider.Spot);
-            else officer.Movement.FacePoint(stand, 0.5f);
+            if (officer != null) Hideouts.KeepAt(officer, hider.Spot, stand, Time.time - _placedAt < 5f);
         }
     }
 
     /// <summary>The meetup's over. The game takes them back to the station once nobody can see them.</summary>
     public static void Release()
     {
-        foreach (var hider in Hidden)
+        LetGo(Hidden);
+        Hidden.Clear();
+    }
+
+    private static void LetGo(List<Hider> hiders)
+    {
+        foreach (var hider in hiders)
         {
             if (hider.Officer == null) continue;
             hider.Officer.AutoDeactivate = true;
             hider.Officer.BodySearchChance = hider.SearchChance;
         }
-        Hidden.Clear();
     }
 
     /// <summary>For leaving a game, when the officers are already gone.</summary>
@@ -77,9 +81,26 @@ internal static class Lookouts
     }
 
     /// <summary>Runs on the host: the hidden officers go after the seller, from where they were.</summary>
-    public static IEnumerator Spring(Player seller, Vector3 stand)
+    public static void Spring(Player seller, Vector3 stand)
     {
-        var officers = Hidden.Select(h => h.Officer).ToList();
+        // Taken off the list, so the end of the meetup doesn't let them go before they've started running.
+        var hiders = Hidden.ToList();
+        Hidden.Clear();
+        MelonCoroutines.Start(Chase(seller, stand, hiders));
+    }
+
+    private static IEnumerator Chase(Player seller, Vector3 stand, List<Hider> hiders)
+    {
+        try
+        {
+            var chase = ChaseSeller(seller, stand, hiders.Select(h => h.Officer).ToList());
+            while (chase.MoveNext()) yield return chase.Current;
+        }
+        finally { LetGo(hiders); }
+    }
+
+    private static IEnumerator ChaseSeller(Player seller, Vector3 stand, List<PoliceOfficer> officers)
+    {
         // Give the client's line a moment, and the seller's game time to say they're wanted.
         yield return new WaitForSeconds(1.2f);
         for (float waited = 0; waited < 3f && Level(seller) == PlayerCrimeData.EPursuitLevel.None; waited += 0.25f)
@@ -90,11 +111,15 @@ internal static class Lookouts
         foreach (var officer in officers.Where(Able)) officer.BeginFootPursuit_Networked(seller.PlayerCode, false);
         MelonLogger.Msg($"Sting: wanted level {Level(seller)}, {officers.Count(Able)} of {officers.Count} officers running in.");
         // Knocking them out first doesn't save anyone: the client calls the station.
-        if (!officers.Any(Able))
+        bool called = false;
+        void CallStation()
         {
+            if (called) return;
+            called = true;
             var station = PoliceStation.GetClosestPoliceStation(stand);
             if (station != null) station.Dispatch(2, seller, PoliceStation.EDispatchType.Auto, true);
         }
+        if (!officers.Any(Able)) CallStation();
 
         for (int check = 1; check <= 2; check++)
         {
@@ -106,6 +131,7 @@ internal static class Lookouts
                 MelonLogger.Msg($"Sting check {check}: chasing {chasing}, {Vector3.Distance(officer.transform.position, seller.transform.position):F1} m away, wanted level {Level(seller)}.");
                 if (!chasing) officer.BeginFootPursuit_Networked(seller.PlayerCode, false);
             }
+            if (check == 2 && !officers.Any(o => Able(o) && o.PursuitBehaviour.Active)) CallStation();
         }
     }
 

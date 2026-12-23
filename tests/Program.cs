@@ -289,10 +289,13 @@ Check("can't call off what you haven't taken", Offered().Reply(offerId, Word.Cal
 Check("not turning up for a cop is free too", Level3(true) is var m3 && m3.PassTime(9 * Day) == Change.Missed && m3.Progress == new Progress(3, 1));
 OrderBook Level3(bool cop) { var b = new OrderBook(new Random(1)); b.Restore(null, Stage.None, new Progress(3, 1), 0); b.Offer(Make(cop: cop)); b.Accept("o1", 600); return b; }
 
+Check("not turning up tells you whether you were right", Voices.Missed(Make(cop: true)) == Voices.CalledOff(Make(cop: true)) && Voices.Missed(Make()) == Voices.Get("vip_dez").Missed);
+
 // Moved meetups and turning real
 
 var moving = new OrderBook(new Random(1));
 moving.Offer(Make() with { MovesTo = "docks" }); moving.Accept("o1", 600);
+Check("nobody buys anything before the move", Give(moving, Ask("r0")).Outcome == Outcome.Refused);
 Check("a meetup moves once", moving.MoveSpot() && moving.Current is { Spot: "docks", MovesTo: null } && !moving.MoveSpot());
 var turned = Level3(true);
 turned.TurnReal();
