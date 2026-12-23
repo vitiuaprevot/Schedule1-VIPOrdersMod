@@ -4,7 +4,7 @@ A mod for [Schedule I](https://store.steampowered.com/app/3164500/Schedule_I/) w
 
 This is an unofficial fan-made mod. It isn't made or supported by the game's developer.
 
-**Status: 0.9.3 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers, tails and two-person jobs are in. It's been tested in the game by one player. Co-op hasn't been tried yet, so back up your saves first.
+**Status: 0.9.4 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers, tails and two-person jobs are in. It's been tested in the game by one player. Co-op hasn't been tried yet, so back up your saves first.
 
 ## How it works
 
@@ -48,7 +48,7 @@ The first order arrives the day after you load a save with the mod. To test it s
 Start the game once with the mod, close it, and open `UserData\MelonPreferences.cfg` in the game folder. Under `[VipOrders]`:
 
 - `TestKeys` (normally `false`): the keys above, for the host
-- `MapMarker` (normally `true`): shows the meetup on your map
+- `MapMarker` (normally `true`): shows the meetup on your map and compass, with the same icon as normal deals
 - `Reminders` (normally `true`): says when you're carrying the whole order, and when it's the last day
 - `CallOutKey` (normally `G`): the key for pointing someone out. `None` turns it off
 

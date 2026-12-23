@@ -25,7 +25,7 @@ namespace VipOrders;
 /// </summary>
 public sealed class VipOrdersMod : MelonMod
 {
-    public const string Version = "0.9.3";
+    public const string Version = "0.9.4";
     private const float LeaveDistance = 30f, MoveDistance = 45f;
 
     private readonly System.Random _rng = new();
@@ -67,6 +67,7 @@ public sealed class VipOrdersMod : MelonMod
         Lookouts.Forget();
         Robber.Forget();
         Inventory.Forget();
+        DealMarkers.Clear();
         CallOuts.Forget();
         _callOutUntil = _nextCallOut = 0;
         _nudges = new();
@@ -150,8 +151,6 @@ public sealed class VipOrdersMod : MelonMod
         });
     }
 
-    private const string MarkerId = "vip_orders_meetup";
-    private static readonly string[] MarkerIds = { MarkerId, MarkerId + "_2" };
     private string? _marked;
 
     /// <summary>Marks the meetup, or both of a job's, on this player's map while the order is on.</summary>
@@ -160,12 +159,12 @@ public sealed class VipOrdersMod : MelonMod
         var open = Settings.Marker && _order is { Stage: Stage.Open } ? _order : null;
         var wanted = open == null ? null : $"{open.Id} {open.Spot} {open.PartnerSpot}";
         if (_marked == wanted) return;
-        foreach (var id in MarkerIds) MapPOIManager.Remove(id);
+        DealMarkers.Clear();
         _marked = wanted;
         if (open == null) return;
-        foreach (var (order, id) in open.Each().Zip(MarkerIds))
-            if (GameFacts.Spot(order.Spot) is { } spot)
-                new MapPOIBuilder(id).WithLabel(Voices.Marker(order, GameFacts.NameOf)).WithPosition(spot.CustomerStandPoint.position).Build();
+        foreach (var order in open.Each())
+            if (GameFacts.Spot(order.Spot) is { } spot && !DealMarkers.Add(spot.CustomerStandPoint.position, Voices.Marker(order, GameFacts.NameOf)))
+                _marked = null; // too early, so try again
     }
 
     private float _callOutUntil, _nextCallOut;

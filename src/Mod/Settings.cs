@@ -21,7 +21,7 @@ internal static class Settings
     {
         var category = MelonPreferences.CreateCategory("VipOrders", "VIP Orders");
         _testKeys = category.CreateEntry("TestKeys", false, "Test keys", "The host can start test orders with F5 to F10.");
-        _marker = category.CreateEntry("MapMarker", true, "Map marker", "Show the meetup on your map.");
+        _marker = category.CreateEntry("MapMarker", true, "Map marker", "Show the meetup on your map and compass.");
         _reminders = category.CreateEntry("Reminders", true, "Reminders", "Say when you're carrying the whole order, and when it's the last day.");
         _callOutKey = category.CreateEntry("CallOutKey", "G", "Call-out key", "Look at someone and press this to point them out to the other player. None turns it off.");
         if (Enum.TryParse<Key>(_callOutKey.Value, true, out var key) && Enum.IsDefined(typeof(Key), key)) CallOutKey = key;
