@@ -3,32 +3,83 @@ using VipOrders.Core;
 int failed = 0;
 void Check(string name, bool ok) { Console.WriteLine($"{(ok ? "pass" : "FAIL")}  {name}"); if (!ok) failed++; }
 
-OrderBook Open(bool cop) { var b = new OrderBook(); b.Offer(new Order("o1", 5, 500, cop)); b.Accept("o1"); return b; }
-HandoverRequest Ask(string id, string who = "A", int units = 5, string order = "o1") => new(id, order, who, units);
+const int Day = 1440, FourPm = 16 * 60;
+var foods = new Dictionary<string, string[]> { ["good"] = ["calm", "glow"], ["plain"] = ["glow"], ["bad"] = ["calm", "spicy"] };
+string[]? EffectsOf(string id) => foods.GetValueOrDefault(id);
+Order Make(string id = "o1", bool cop = false, bool anyTime = false, int at = 600) => new(id, "vip_dez", ["calm"], ["spicy"], 5, 500, 3, "spot", cop, at, 0, anyTime);
+OrderBook Open(bool cop = false, bool anyTime = false) { var b = new OrderBook(new Random(1)); b.Offer(Make(cop: cop, anyTime: anyTime)); b.Accept("o1", 600); return b; }
+HandoverRequest Ask(string id, string who = "A", int units = 5, string order = "o1", params string[] products) => new(id, order, who, units, products.Length == 0 ? ["good"] : products);
+HandoverResult Give(OrderBook b, HandoverRequest r, int now = FourPm) => b.HandOver(r, now, EffectsOf);
 
-var real = Open(false);
-var first = real.HandOver(Ask("r1", "A"));
-var second = real.HandOver(Ask("r2", "B"));
+var real = Open();
+var first = Give(real, Ask("r1", "A"));
+var second = Give(real, Ask("r2", "B"));
 Check("a real client pays the full price", first is { Outcome: Outcome.Paid, Pay: 500, Units: 5, Seller: "A" });
 Check("both hand over at once: only the first is paid", second is { Outcome: Outcome.Refused, Pay: 0, Units: 0 });
-Check("the same request twice gets the same answer", real.HandOver(Ask("r1", "A")) == first);
+Check("the same request twice gets the same answer", Give(real, Ask("r1", "A")) == first);
+Check("a paid order counts once", real.Progress == new Progress(1, 1));
 
-var cop = Open(true);
-Check("a cop takes the product and pays nothing", cop.HandOver(Ask("r1")) is { Outcome: Outcome.Busted, Pay: 0, Units: 5 });
-Check("a busted order is over", cop.HandOver(Ask("r2")).Outcome == Outcome.Refused);
+var cop = Open(cop: true);
+Check("a cop takes the product and pays nothing", Give(cop, Ask("r1")) is { Outcome: Outcome.Busted, Pay: 0, Units: 5 });
+Check("a busted order is over and the level stays", Give(cop, Ask("r2")).Outcome == Outcome.Refused && cop.Progress == Progress.Start);
 
-var picky = Open(false);
-Check("wrong amount is refused", picky.HandOver(Ask("r1", units: 4)).Outcome == Outcome.Refused);
-Check("and can be tried again", picky.HandOver(Ask("r2")).Outcome == Outcome.Paid);
-Check("an old order's id is refused", Open(false).HandOver(Ask("r1", order: "old")).Outcome == Outcome.Refused);
+bool Refused(HandoverRequest r, int now = FourPm) { var b = Open(); return Give(b, r, now).Outcome == Outcome.Refused && b.Stage == Stage.Open; }
+Check("wrong amount is refused", Refused(Ask("r1", units: 4)));
+Check("an old order's id is refused", Refused(Ask("r1", order: "old")));
+Check("a missing effect is refused", Refused(Ask("r1", products: "plain")));
+Check("a banned effect is refused", Refused(Ask("r1", products: "bad")));
+Check("one bad product among good ones is refused", Refused(Ask("r1", products: ["good", "bad"])));
+Check("an unknown product is refused", Refused(Ask("r1", products: "nope")));
+Check("no product is refused", Refused(new HandoverRequest("r1", "o1", "A", 5, [])));
+Check("too early in the day is refused", Refused(Ask("r1"), FourPm - 1));
+Check("after the deadline is refused", Refused(Ask("r1"), 4 * Day + FourPm));
+Check("test orders can be met at any hour", Give(Open(anyTime: true), Ask("r1"), 610).Outcome == Outcome.Paid);
+var picky = Open();
+Give(picky, Ask("r1", products: "bad"));
+Check("a refused handover can be tried again", Give(picky, Ask("r2")).Outcome == Outcome.Paid);
 
-var fresh = new OrderBook();
-fresh.Offer(new Order("o1", 5, 500, false));
-Check("can't hand over before accepting", fresh.HandOver(Ask("r1")).Outcome == Outcome.Refused);
-Check("one order at a time", !fresh.Offer(new Order("o2", 5, 500, false)));
-Check("passing ends it", fresh.Pass("o1") && !fresh.Accept("o1") && fresh.Offer(new Order("o3", 5, 500, false)));
+var fresh = new OrderBook(new Random(1));
+fresh.Offer(Make());
+Check("can't hand over before accepting", Give(fresh, Ask("r1")).Outcome == Outcome.Refused);
+Check("one order at a time", !fresh.Offer(Make("o2")));
+Check("passing ends it for free", fresh.Pass("o1", 700) && !fresh.Accept("o1", 700) && fresh.Progress == Progress.Start && fresh.Offer(Make("o3")));
 fresh.Clear();
-Check("clearing forgets everything", fresh.Current == null && fresh.Stage == Stage.None);
+Check("clearing forgets everything", fresh.Current == null && fresh.Stage == Stage.None && fresh.NextOfferAt == 0);
+
+var offered = new OrderBook(new Random(1));
+offered.Offer(Make(at: 600));
+Check("an offer lasts 12 hours", offered.PassTime(600 + 719) == Change.None && offered.Stage == Stage.Offered && offered.PassTime(600 + 720) == Change.Expired && offered.Progress == Progress.Start);
+Check("a late yes is too late", !offered.Accept("o1", 600 + 721));
+var stale = new OrderBook(new Random(1));
+stale.Offer(Make(at: 600));
+Check("saying yes in the moment it expires doesn't work", !stale.Accept("o1", 600 + 720));
+
+var late = new OrderBook(new Random(1));
+late.Restore(null, Stage.None, new Progress(3, 1), 0);
+late.Offer(Make(at: 2 * Day + 540));
+late.Accept("o1", 2 * Day + 600);
+Check("three days means midnight after the third day", late.Current!.Deadline == 6 * Day);
+Check("open until the deadline", late.PassTime(6 * Day - 1) == Change.None && late.Stage == Stage.Open);
+Check("sleeping past it counts as one miss", late.PassTime(20 * Day) == Change.Missed && late.PassTime(20 * Day) == Change.None && late.Progress == new Progress(2, 0));
+
+bool gaps = true;
+for (int i = 0; i < 1000; i++)
+{
+    var b = new OrderBook(rngFor(i));
+    int now = i * 37;
+    b.Offer(Make(at: now));
+    b.Pass("o1", now);
+    int days = b.NextOfferAt / Day - now / Day, minute = b.NextOfferAt % Day;
+    if (days is < 3 or > 5 || minute is < 540 or > 1080) gaps = false;
+}
+Random rngFor(int seed) => new(seed);
+Check("the next order comes 3 to 5 days later, in the daytime", gaps);
+var newCrew = new OrderBook(new Random(1));
+newCrew.PassTime(3 * Day + 100);
+Check("a new crew hears back the next day", newCrew.NextOfferAt / Day == 4);
+int planned = newCrew.NextOfferAt;
+newCrew.PassTime(3 * Day + 101);
+Check("and the plan doesn't keep changing", newCrew.NextOfferAt == planned);
 
 int Units(List<Stack>? p) => p?.Sum(s => s.UnitsEach * s.Count) ?? -1;
 Check("picks a jar over baggies", Packages.Pick(new[] { new Stack(0, 1, 9), new Stack(1, 5, 1) }, 5) is [{ Slot: 1, Count: 1 }]);
@@ -50,9 +101,36 @@ for (int i = 0; i < 3000; i++)
 }
 Check("3000 random inventories match brute force", same);
 
-var shared = new SharedOrder("o1", Stage.Open, 5, 500);
-Check("messages survive the trip", Wire.ReadOrder(Wire.Write(shared)) == shared && Wire.ReadRequest(Wire.Write(Ask("r1"))) == Ask("r1") && Wire.ReadResult(Wire.Write(first)) == first);
-Check("junk messages are ignored", Wire.ReadOrder("") == null && Wire.ReadOrder("a|9|1|1") == null && Wire.ReadRequest("x") == null && Wire.ReadResult(null) == null);
+string Text(object? o) => System.Text.Json.JsonSerializer.Serialize(o);
+var odd = Make() with { Spot = "Behind \"Bob's\" | 50%, left" };
+var shared = SharedOrder.From(odd, Stage.Open);
+Check("an order survives the trip", Text(Wire.ReadOrder(Wire.Write(shared))) == Text(shared));
+var plainOrder = SharedOrder.From(odd with { Banned = [] }, Stage.Offered);
+Check("so does one with nothing banned", Text(Wire.ReadOrder(Wire.Write(plainOrder))) == Text(plainOrder));
+var oddAsk = Ask("r1", products: ["50% off, \"A|B\"", "ok"]);
+Check("oddly named products survive the trip", Text(Wire.ReadRequest(Wire.Write(oddAsk))) == Text(oddAsk));
+Check("results survive the trip", Wire.ReadResult(Wire.Write(first)) == first);
+Check("junk and old messages are ignored", Wire.ReadOrder("") == null && Wire.ReadOrder("o1|2|5|500") == null && Wire.ReadOrder("a|9|c|w|b|1|1|s|0") == null && Wire.ReadRequest("r|o|A|5") == null && Wire.ReadResult(null) == null);
+Check("a cop's order looks the same to the other player", Wire.Write(SharedOrder.From(Make(cop: true), Stage.Open)) == Wire.Write(SharedOrder.From(Make(), Stage.Open)));
+
+SaveData? Reload(SaveData d) => System.Text.Json.JsonSerializer.Deserialize<SaveData>(Text(d));
+bool kept = true;
+foreach (var stage in new[] { Stage.None, Stage.Offered, Stage.Open, Stage.Done })
+{
+    var before = new OrderBook(new Random(1));
+    before.Restore(stage == Stage.None ? null : Make(cop: true) with { Deadline = 5000 }, stage, new Progress(4, 1), 9999);
+    var after = new OrderBook(new Random(1));
+    Reload(SaveData.From(before, new() { ["vip_dez"] = ["calm"] }))!.ApplyTo(after);
+    kept &= Text(after.Current) == Text(before.Current) && after.Stage == stage && after.Progress == before.Progress && after.NextOfferAt == 9999;
+}
+Check("saving and loading keeps the order at every stage", kept);
+Check("and remembers a regular's last order", Reload(SaveData.From(Open(), new() { ["vip_dez"] = ["calm"] }))!.LastOrders["vip_dez"] is ["calm"]);
+var broken = new OrderBook(new Random(1));
+new SaveData { Stage = Stage.Open, Level = 99, Finished = -4, NextOfferAt = -5, Order = null }.ApplyTo(broken);
+Check("a damaged save is made safe", broken.Stage == Stage.None && broken.Progress == new Progress(5, 0) && broken.NextOfferAt == 0);
+var halfOrder = new OrderBook(new Random(1));
+new SaveData { Stage = Stage.Open, Level = 2, Order = Make() with { Wanted = null! } }.ApplyTo(halfOrder);
+Check("a half-saved order is dropped", halfOrder.Stage == Stage.None && halfOrder.Current == null);
 
 // Levels
 

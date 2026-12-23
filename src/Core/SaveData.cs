@@ -1,0 +1,36 @@
+using System;
+using System.Collections.Generic;
+
+namespace VipOrders.Core;
+
+/// <summary>What's kept with the host's save.</summary>
+public sealed class SaveData
+{
+    public int Format { get; set; } = 1;
+    public Order? Order { get; set; }
+    public Stage Stage { get; set; }
+    public int Level { get; set; } = 1;
+    public int Finished { get; set; }
+    public int NextOfferAt { get; set; }
+
+    /// <summary>The effects each regular last bought.</summary>
+    public Dictionary<string, string[]> LastOrders { get; set; } = new();
+
+    public static SaveData From(OrderBook book, Dictionary<string, string[]> lastOrders) => new()
+    {
+        Order = book.Current,
+        Stage = book.Stage,
+        Level = book.Progress.Level,
+        Finished = book.Progress.Finished,
+        NextOfferAt = book.NextOfferAt,
+        LastOrders = new Dictionary<string, string[]>(lastOrders)
+    };
+
+    public void ApplyTo(OrderBook book)
+    {
+        bool usable = Order is { Id: not null, Contact: not null, Wanted: not null, Banned: not null, Spot: not null }
+            && Enum.IsDefined(typeof(Stage), Stage) && Stage != Stage.None;
+        book.Restore(usable ? Order : null, usable ? Stage : Stage.None,
+            new Progress(Levels.Get(Level).Number, Math.Clamp(Finished, 0, 1)), Math.Max(0, NextOfferAt));
+    }
+}
