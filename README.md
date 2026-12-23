@@ -4,7 +4,7 @@ A mod for [Schedule I](https://store.steampowered.com/app/3164500/Schedule_I/) w
 
 This is an unofficial fan-made mod. It isn't made or supported by the game's developer.
 
-**Status: 0.2 is a test version.** Orders, levels, regulars and saving are in. It hasn't been fully tested in the game yet, and co-op hasn't been confirmed, so back up your saves first.
+**Status: 0.2.1 is a test version.** Orders, levels, regulars and saving are in. It hasn't been fully tested in the game yet, and co-op hasn't been confirmed, so back up your saves first.
 
 ## How it works
 
@@ -12,7 +12,7 @@ This is an unofficial fan-made mod. It isn't made or supported by the game's dev
 - **Every order can be made** from products and ingredients you've unlocked. Any product counts if it has the right effects, but it must be packaged and add up to the exact amount.
 - **Meet them in person** at one of the game's deal spots, any day between 4pm and midnight, until the deadline.
 - **Five levels:** finish two orders to go up one, for harder orders and better pay. Miss a deadline and you drop one. Passing is free.
-- **In co-op,** the host answers the texts, and either player can hand over the order and get paid.
+- **In co-op,** either player can answer the texts, hand over the order and get paid. The first answer counts.
 
 Your orders are kept with the host's save. Removing the mod loses only the current order and your level.
 

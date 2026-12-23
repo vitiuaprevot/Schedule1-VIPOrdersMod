@@ -73,6 +73,19 @@ public abstract class VipContact : NPC
         if (response.Label == PassLabel) response.OnTriggered = () => Passed?.Invoke(this);
     }
 
+    // The game sends the buttons to the other player's phone without what they do.
+    internal void ConnectReplies()
+    {
+        var replies = gameObject.GetComponent<Il2CppScheduleOne.NPCs.NPC>()?.MSGConversation?.currentResponses;
+        if (replies == null) return;
+        foreach (var reply in replies)
+        {
+            if (reply == null || reply.callback != null) continue;
+            if (reply.label == AcceptLabel) reply.callback = (Action)(() => Accepted?.Invoke(this));
+            if (reply.label == PassLabel) reply.callback = (Action)(() => Passed?.Invoke(this));
+        }
+    }
+
     internal void Say(string text) => Dialogue.ShowWorldText(text, 5f);
 
     internal void TextOffer(string text) => SendTextMessage(text, new[]

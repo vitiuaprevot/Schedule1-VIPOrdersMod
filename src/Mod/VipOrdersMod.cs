@@ -21,7 +21,7 @@ namespace VipOrders;
 /// </summary>
 public sealed class VipOrdersMod : MelonMod
 {
-    public const string Version = "0.2.0";
+    public const string Version = "0.2.1";
     private const float LeaveDistance = 30f;
 
     private readonly System.Random _rng = new();
@@ -44,8 +44,8 @@ public sealed class VipOrdersMod : MelonMod
     public override void OnInitializeMelon()
     {
         VipContact.HandoverChosen += c => Safely("hand over", () => AskToHandOver(c));
-        VipContact.Accepted += c => Safely("accept", () => Accept(c));
-        VipContact.Passed += c => Safely("pass", () => Pass(c));
+        VipContact.Accepted += c => Safely("accept", () => TapReply(c, true));
+        VipContact.Passed += c => Safely("pass", () => TapReply(c, false));
     }
 
     public override void OnSceneWasInitialized(int buildIndex, string sceneName)
@@ -57,6 +57,7 @@ public sealed class VipOrdersMod : MelonMod
         _lastOrders = new();
         _order = null;
         StopWaiting();
+        ClearReply();
         _meetup.Clear();
         _lastClient = null;
         _tryAgainAt = 0;
@@ -91,6 +92,7 @@ public sealed class VipOrdersMod : MelonMod
         _link.Tick();
         if (IsHost) HostTick();
         else GuestTick();
+        if (_order is { Stage: Stage.Offered } offer) VipContact.Find(offer.Contact)?.ConnectReplies();
     }
 
     // Host
@@ -108,6 +110,10 @@ public sealed class VipOrdersMod : MelonMod
         int now = GameFacts.Now;
         foreach (var text in _link.Requests)
             if (Wire.ReadRequest(text) is { } request && _answered.Add(request.RequestId)) _link.Result = Wire.Write(Answer(request));
+
+        foreach (var text in _link.Replies)
+            if (_answered.Add(text) && Wire.ReadReply(text) is { } reply)
+                AnswerOffer(_book.Current is { } o ? VipContact.Find(o.Contact) : null, reply.OrderId, reply.Yes);
 
         var change = _book.PassTime(now);
         if (change != Change.None)
@@ -156,25 +162,18 @@ public sealed class VipOrdersMod : MelonMod
         Publish();
     }
 
-    private void Accept(VipContact contact)
+    private void AnswerOffer(VipContact? contact, string orderId, bool yes)
     {
-        if (!IsHost) return;
-        var order = _book.Current;
-        if (order == null || order.Contact != contact.Voice.Id || !_book.Accept(order.Id, GameFacts.Now))
+        var answer = _book.Reply(orderId, yes, GameFacts.Now);
+        if (answer == Answered.Ignored) return;
+        LoggerInstance.Msg($"Reply to order {orderId}: {answer}. Deadline: minute {_book.Current?.Deadline} (now {GameFacts.Now}).");
+        if (answer == Answered.TooLate) { contact?.SendTextMessage("Too late, I'm sorted."); return; }
+        if (answer == Answered.Accepted)
         {
-            contact.SendTextMessage("Too late, I'm sorted.");
-            return;
+            var order = _book.Current!;
+            contact?.SendTextMessage(Voices.Details(order, GameFacts.Spot(order.Spot)?.GetDescription() ?? "the usual spot"));
+            MoveClient(GameFacts.Now);
         }
-        LoggerInstance.Msg($"Order {order.Id} accepted. Deadline: minute {_book.Current!.Deadline} (now {GameFacts.Now}).");
-        contact.SendTextMessage(Voices.Details(order, GameFacts.Spot(order.Spot)?.GetDescription() ?? "the usual spot"));
-        MoveClient(GameFacts.Now);
-        Publish();
-    }
-
-    private void Pass(VipContact contact)
-    {
-        if (!IsHost || _book.Current is not { } order || order.Contact != contact.Voice.Id || !_book.Pass(order.Id, GameFacts.Now)) return;
-        LoggerInstance.Msg($"Order {order.Id} passed.");
         Publish();
     }
 
@@ -230,6 +229,7 @@ public sealed class VipOrdersMod : MelonMod
     private void GuestTick()
     {
         _order = Wire.ReadOrder(_link.Order);
+        if (_replyUntil > 0 && Time.unscaledTime > _replyUntil) ClearReply();
         if (_waitingFor == null) return;
         if (Wire.ReadResult(_link.Result) is { } result && result.RequestId == _waitingFor) Finish(result);
         else if (Time.unscaledTime > _waitingUntil)
@@ -238,6 +238,27 @@ public sealed class VipOrdersMod : MelonMod
             StopWaiting();
             _talkingTo?.Say("Something's off. Try me again.");
         }
+    }
+
+    // Either player
+
+    private float _replyUntil;
+
+    private void TapReply(VipContact contact, bool yes)
+    {
+        var id = _order?.Contact == contact.Voice.Id ? _order.Id : "";
+        if (IsHost) { AnswerOffer(contact, id, yes); return; }
+        if (id == "") return;
+        LoggerInstance.Msg($"Answering order {id}: {(yes ? "yes" : "no")}.");
+        _link.MyReply = Wire.Write(new OfferReply(id, yes));
+        _replyUntil = Time.unscaledTime + 10f;
+    }
+
+    // Like a request, a reply shouldn't be left lying around.
+    private void ClearReply()
+    {
+        if (_replyUntil > 0) _link.MyReply = "";
+        _replyUntil = 0;
     }
 
     // Whoever hands it over

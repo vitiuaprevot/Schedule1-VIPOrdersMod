@@ -193,6 +193,28 @@ Check("doesn't vanish in front of anyone", meetup.Next(null, null, true, 0) == n
 Check("goes home once nobody's near", meetup.Next(null, null, false, 0) == new Move("june", false));
 Check("and only once", meetup.Next(null, null, false, 0) == new Move(null, false));
 
+// Either player can answer a text
+
+OrderBook Offered() { var b = new OrderBook(new Random(1)); b.Offer(Make()); return b; }
+string offerId = Make().Id;
+int soon = Make().OfferedAt + 10, tooLate = Make().OfferedAt + OrderBook.OfferLasts + 10;
+
+var both = Offered();
+Check("a yes takes the order", both.Reply(offerId, true, soon) == Answered.Accepted && both.Stage == Stage.Open);
+Check("a second yes changes nothing", both.Reply(offerId, true, soon) == Answered.Ignored && both.Stage == Stage.Open);
+Check("a pass after a yes changes nothing", both.Reply(offerId, false, soon) == Answered.Ignored && both.Stage == Stage.Open);
+var no = Offered();
+Check("a no passes on it", no.Reply(offerId, false, soon) == Answered.Passed && no.Stage == Stage.Done);
+Check("a second no changes nothing", no.Reply(offerId, false, soon) == Answered.Ignored);
+Check("a yes after a pass is too late, told once", no.Reply(offerId, true, soon) == Answered.TooLate && no.Reply(offerId, true, soon) == Answered.Ignored);
+var gone = Offered();
+gone.PassTime(tooLate);
+Check("a yes after it expired is too late", gone.Reply(offerId, true, tooLate) == Answered.TooLate);
+Check("an answer to an older order can't take this one", Offered() is var newer && newer.Reply("older", true, soon) == Answered.TooLate && newer.Stage == Stage.Offered);
+var yes = new OfferReply("o|1", true);
+Check("every leftover text gets told", Offered() is var other && other.Reply("", true, soon) == Answered.TooLate && other.Reply("", true, soon) == Answered.TooLate);
+Check("replies survive the trip", Wire.ReadReply(Wire.Write(yes)) == yes && Wire.ReadReply("") == null && Wire.ReadReply("a|maybe") == null);
+
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;
 

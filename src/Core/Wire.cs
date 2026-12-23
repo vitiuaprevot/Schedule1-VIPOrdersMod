@@ -9,6 +9,9 @@ public sealed record SharedOrder(string Id, Stage Stage, string Contact, string[
     public static SharedOrder From(Order o, Stage stage) => new(o.Id, stage, o.Contact, o.Wanted, o.Banned, o.Amount, o.Pay, o.Spot, o.Deadline);
 }
 
+/// <summary>The other player's answer to an offer.</summary>
+public sealed record OfferReply(string OrderId, bool Yes);
+
 /// <summary>Turns messages between players into text and back. Anything unreadable becomes null.</summary>
 public static class Wire
 {
@@ -16,6 +19,11 @@ public static class Wire
         Join(Text(o.Id), (int)o.Stage, Text(o.Contact), List(o.Wanted), List(o.Banned), o.Amount, o.Pay, Text(o.Spot), o.Deadline);
     public static string Write(HandoverRequest r) => Join(Text(r.RequestId), Text(r.OrderId), Text(r.Seller), r.Units, List(r.Products));
     public static string Write(HandoverResult r) => Join(Text(r.RequestId), Text(r.Seller), (int)r.Outcome, r.Units, r.Pay);
+
+    public static string Write(OfferReply r) => Join(Text(r.OrderId), r.Yes ? 1 : 0);
+
+    public static OfferReply? ReadReply(string? s) =>
+        Split(s, 2, out var p) && p[1] is "0" or "1" ? new OfferReply(Read(p[0]), p[1] == "1") : null;
 
     public static SharedOrder? ReadOrder(string? s) =>
         Split(s, 9, out var p) && int.TryParse(p[1], out var stage) && Enum.IsDefined(typeof(Stage), stage)

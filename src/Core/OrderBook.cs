@@ -14,6 +14,9 @@ public sealed record Order(string Id, string Contact, string[] Wanted, string[] 
 public sealed record HandoverRequest(string RequestId, string OrderId, string Seller, int Units, string[] Products);
 public sealed record HandoverResult(string RequestId, string Seller, Outcome Outcome, int Units, int Pay);
 
+/// <summary>What a tapped reply did.</summary>
+public enum Answered { Ignored, Accepted, Passed, TooLate }
+
 /// <summary>The host's record of the current order and the crew's level. Only the host changes it.</summary>
 public sealed class OrderBook
 {
@@ -123,4 +126,21 @@ public sealed class OrderBook
 
     // Between 9am and 6pm.
     private void PlanNext(int now, int days) => NextOfferAt = (now / Day + days) * Day + _rng.Next(9 * 60, 18 * 60 + 1);
+
+    private string? _toldTooLate;
+
+    /// <summary>
+    /// A reply from either player's phone. The same tap can arrive twice, and both players can tap at once, so only the first answer counts.
+    /// </summary>
+    public Answered Reply(string orderId, bool yes, int now)
+    {
+        if (Current?.Id == orderId)
+        {
+            if (yes ? Accept(orderId, now) : Pass(orderId, now)) return yes ? Answered.Accepted : Answered.Passed;
+            if (Current.Deadline > 0) return Answered.Ignored; // already taken
+        }
+        if (!yes || (orderId != "" && _toldTooLate == orderId)) return Answered.Ignored;
+        _toldTooLate = orderId;
+        return Answered.TooLate;
+    }
 }

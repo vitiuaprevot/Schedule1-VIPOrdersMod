@@ -13,7 +13,7 @@ internal sealed class CrewLink : IDisposable
     private readonly string _version;
     private SteamNetworkClient? _client;
     private HostSyncVar<string>? _order, _result;
-    private ClientSyncVar<string>? _request, _versions;
+    private ClientSyncVar<string>? _request, _reply, _versions;
     private bool _announced;
 
     public CrewLink(string version) => _version = version;
@@ -30,6 +30,7 @@ internal sealed class CrewLink : IDisposable
             _order = client.CreateHostSyncVar("Order", "", options);
             _result = client.CreateHostSyncVar("Result", "", options);
             _request = client.CreateClientSyncVar("Request", "", options);
+            _reply = client.CreateClientSyncVar("Reply", "", options);
             _versions = client.CreateClientSyncVar("Version", "", options);
             _client = client;
         }
@@ -43,6 +44,7 @@ internal sealed class CrewLink : IDisposable
         _order!.Refresh();
         _result!.Refresh();
         _request!.Refresh();
+        _reply!.Refresh();
         _versions!.Refresh();
     }
 
@@ -50,7 +52,13 @@ internal sealed class CrewLink : IDisposable
     public string Result { get => InCrew ? _result!.Value ?? "" : ""; set { if (InCrew) _result!.Value = value; } }
     public string MyRequest { set { if (InCrew) _request!.Value = value; } }
 
-    public IEnumerable<string> Requests => InCrew ? _request!.GetAllValues().Values.Where(v => !string.IsNullOrEmpty(v)).ToList() : Enumerable.Empty<string>();
+    public string MyReply { set { if (InCrew) _reply!.Value = value; } }
+
+    public IEnumerable<string> Requests => All(_request);
+    public IEnumerable<string> Replies => All(_reply);
+
+    private IEnumerable<string> All(ClientSyncVar<string>? values) =>
+        InCrew ? values!.GetAllValues().Values.Where(v => !string.IsNullOrEmpty(v)).ToList() : Enumerable.Empty<string>();
 
     /// <summary>Null when everyone in the lobby has this version, otherwise what's wrong.</summary>
     public string? VersionProblem()
