@@ -109,7 +109,7 @@ internal sealed class Guards
     /// <summary>Whether one of them would notice this player.</summary>
     public bool Notice(Player player)
     {
-        var body = player.transform.position;
+        var body = player.At();
         foreach (var g in _all.Where(Up))
         {
             var goon = g.Goon.transform;
@@ -127,7 +127,7 @@ internal sealed class Guards
         {
             if (Time.time < g.ChaseAt && g.Goon.Behaviour.CombatBehaviour.Active) continue;
             if (Time.time < g.ChaseAt - 2f) continue;
-            if (players.OrderBy(p => Vector3.Distance(p.transform.position, g.Goon.transform.position)).FirstOrDefault() is not { } target) continue;
+            if (players.OrderBy(p => Vector3.Distance(p.At(), g.Goon.transform.position)).FirstOrDefault() is not { } target) continue;
             g.ChaseAt = Time.time + 5f;
             g.Goon.AttackEntity(target.Cast<ICombatTargetable>(), false);
         }

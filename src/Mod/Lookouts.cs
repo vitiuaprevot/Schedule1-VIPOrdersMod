@@ -62,7 +62,7 @@ internal static class Lookouts
     private static PoliceOfficer? FromTheStreets()
     {
         var all = PoliceOfficer.Officers.ToArray();
-        var players = Player.PlayerList.ToArray().Where(p => p != null).Select(p => p.transform.position).ToList();
+        var players = Player.PlayerList.ToArray().Where(p => p != null).Select(p => p.At()).ToList();
         var cops = all.Select((o, i) => (o, i)).Where(x => x.o != null && Hidden.All(h => h.Officer != x.o)).Select(x => new Cop(x.i, DutyOf(x.o), x.o.IsConscious,
             players.Count == 0 ? 999f : players.Min(p => Vector3.Distance(p, x.o.transform.position)))).ToList();
         Hideouts.Log($"The station's empty. {cops.Count} officers are out: {string.Join(", ", cops.Select(c => $"{c.Duty} {c.FromPlayer:F0} m"))}.");

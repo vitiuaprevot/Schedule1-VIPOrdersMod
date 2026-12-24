@@ -182,8 +182,8 @@ public sealed partial class VipOrdersMod
         LoggerInstance.Msg("The police raided the party.");
         _raid = _party.State.Spot;
         _raidUntil = Time.unscaledTime + RaidLasts;
-        var near = GamePlayer.PlayerList.ToArray().Where(p => p != null && Vector3.Distance(p.transform.position, stand) < RaidReach)
-            .OrderBy(p => Vector3.Distance(p.transform.position, stand)).FirstOrDefault();
+        var near = GamePlayer.PlayerList.ToArray().Where(p => p != null && Vector3.Distance(p.At(), stand) < RaidReach)
+            .OrderBy(p => Vector3.Distance(p.At(), stand)).FirstOrDefault();
         if (near != null) Lookouts.Spring(near, stand);
         CloseDoor();
         VipContact.Find(_party.State.Host)?.TextOnly(Voices.PartyRaided(_party.State.Host));

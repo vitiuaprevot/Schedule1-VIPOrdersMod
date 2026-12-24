@@ -203,7 +203,7 @@ public sealed partial class VipOrdersMod
 
     // Either player
 
-    private Vector3 PlayerPosition => Il2CppScheduleOne.PlayerScripts.Player.Local.transform.position;
+    private Vector3 PlayerPosition => Il2CppScheduleOne.PlayerScripts.Player.Local.At();
 
     /// <summary>Tells this player what's new about the rat.</summary>
     private void StakeoutTick()

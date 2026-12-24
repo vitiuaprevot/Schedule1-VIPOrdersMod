@@ -50,7 +50,7 @@ Your orders are kept with the host's save, and so is product a robber took from 
 Everyone in the game needs the same version of all of these. If your VIP Orders versions differ, orders pause and you both get a message. You need the normal Steam version of the game (not the `alternate` beta branch).
 
 1. Install [MelonLoader](https://github.com/LavaGang/MelonLoader/releases) 0.7.3.
-2. Install [S1API (Forked)](https://github.com/ifBars/S1API/releases) 3.2.5 by copying its `Mods` and `Plugins` folders into your Schedule I folder.
+2. Install [S1API (Forked)](https://github.com/ifBars/S1API/releases) **3.3.0-beta.3** (it's marked as a pre-release) by copying its `Mods`, `Plugins` and `UserLibs` folders into your Schedule I folder. Game version 0.4.8 needs this one: with older versions the game closes while it starts.
 3. Put [`VipOrders.dll`](download/VipOrders.dll) in the `Mods` folder.
 
 Versions before 0.10.0 also needed `SteamNetworkLib.dll` in `UserLibs`. This one doesn't.
@@ -83,7 +83,7 @@ Saves are in `%USERPROFILE%\AppData\LocalLow\TVGS\Schedule I\Saves`.
 
 ## What changed
 
-- **0.14.0:** the hitman. Works with the new [Street Bets](https://github.com/vitiuaprevot/Schedule1-StreetBetsMod) mod: what you're paid for VIP orders counts in your bets.
+- **0.14.0:** the hitman. Works with game version 0.4.8, which needs a new S1API (see Install). Fixed: robbers, cops, parties and the rest thought you were still where you got in while you drove a car. Works with the new [Street Bets](https://github.com/vitiuaprevot/Schedule1-StreetBetsMod) mod: what you're paid for VIP orders counts in your bets.
 - **0.13.0:** two new things to do: scare off Rico, a dealer who's after your regulars, and rob a gang's stash. Calling someone out no longer puts a marker on the map, only the pop-up. If the game loses touch with the host while you hand something over, you get your product back. Many smaller party fixes: guests who get pushed aside walk back, a paused party no longer plays music all night, and no raid before anyone's arrived.
 - **0.12.0:** parties are now real parties: about ten people, music, lights, dancing, hype, a big finish with two extra buyers, and raids where everyone runs. You can now call someone out through a fence or a window. Product a robber took is kept if you save and quit before getting it back. Many smaller fixes to the rat, trust, stakeouts, pausing and pop-ups.
 - **0.11.1:** a test key now replaces the last test instead of doing nothing, and a pop-up says why when it can't. The test party also works if you only carry jars.

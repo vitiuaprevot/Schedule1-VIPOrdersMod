@@ -96,7 +96,7 @@ public sealed partial class VipOrdersMod
         if (_breakIn == null) { Guard(stand.position, now); return; }
 
         var players = Players();
-        var thieves = players.Select(p => new Thief(p.PlayerCode, Vector3.Distance(p.transform.position, stand.position), !_breakIn.Alarmed && _guards.Notice(p), IsDown(p), _guards.Metres(p.transform.position))).ToList();
+        var thieves = players.Select(p => new Thief(p.PlayerCode, Vector3.Distance(p.At(), stand.position), !_breakIn.Alarmed && _guards.Notice(p), IsDown(p), _guards.Metres(p.At()))).ToList();
         var step = _breakIn.Tick(0.5, thieves, _guards.Awake, !_breakIn.Alarmed && _guards.Fight);
         switch (step)
         {
@@ -106,7 +106,7 @@ public sealed partial class VipOrdersMod
             case Step.Away: HeistOver("won", _breakIn.Carrier!, now); return;
             case Step.Lost: HeistOver("lost", "", now); return;
         }
-        if (_breakIn.Alarmed) _guards.Attack(players.Where(p => !IsDown(p) && Vector3.Distance(p.transform.position, stand.position) < 90f).ToArray());
+        if (_breakIn.Alarmed) _guards.Attack(players.Where(p => !IsDown(p) && Vector3.Distance(p.At(), stand.position) < 90f).ToArray());
         else _guards.Patrol(stand.position);
     }
 
@@ -169,7 +169,7 @@ public sealed partial class VipOrdersMod
             {
                 _toldTaking = h.Id;
                 Notify(!grabbing ? Popups.StashCover : Popups.StashTake);
-                if (grabbing && GamePlayer.PlayerList.Count > 1 && !Players().Any(p => p != GamePlayer.Local && Vector3.Distance(p.transform.position, stand!.position) < 40f)) Notify(Popups.StashSlow);
+                if (grabbing && GamePlayer.PlayerList.Count > 1 && !Players().Any(p => p != GamePlayer.Local && Vector3.Distance(p.At(), stand!.position) < 40f)) Notify(Popups.StashSlow);
             }
             else if (!h.Alarm && Time.unscaledTime > _nearAt && ThugNear(stand!.position)) { _nearAt = Time.unscaledTime + 6f; Notify(Popups.GuardNear); }
         }

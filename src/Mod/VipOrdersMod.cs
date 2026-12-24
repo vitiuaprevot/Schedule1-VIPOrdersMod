@@ -115,7 +115,7 @@ public sealed partial class VipOrdersMod : MelonMod
                 if ((Lookouts.Body ?? Robber.Hiding) is not { } hider) { Notify(Popups.NobodyHiding); return; }
                 FaceTo(hider, 5f);
             });
-            else if (keys.f9Key.wasPressedThisFrame) LoggerInstance.Msg($"You're at {GamePlayer.Local.transform.position:F2}.");
+            else if (keys.f9Key.wasPressedThisFrame) LoggerInstance.Msg($"You're at {GamePlayer.Local.At():F2}.");
         }
         PartyShow.Animate();
         StashBag.Animate();
@@ -314,7 +314,7 @@ public sealed partial class VipOrdersMod : MelonMod
         if (_rival.Test && _rival.Selling(GameFacts.Now) && VipRival.Body is { } rico) { FaceTo(rico.transform); return; }
         if (_hunt != null && _hit.Test && VipHitman.Find(_hit.State.Look)?.Body is { } hitman) { FaceTo(hitman.transform, 3f); return; }
         // The nearest, or a job's other client if you're already at that one.
-        var here = GamePlayer.Local.transform.position;
+        var here = GamePlayer.Local.At();
         var stands = Meetups().OrderBy(m => Vector3.Distance(m.position, here)).ToList();
         if (stands.Count == 0) { Notify(_book.Stage == Stage.Offered ? Popups.AnswerFirst : Popups.NobodyWaiting); return; }
         var stand = stands.FirstOrDefault(m => Vector3.Distance(m.position, here) > 10f) ?? stands[0];
@@ -386,7 +386,7 @@ public sealed partial class VipOrdersMod : MelonMod
 
         var kitchen = new GameFacts();
         var recipe = OrderMaker.Make(kitchen, Levels.Get(trap ? 1 : _book.Progress.Level), _rng);
-        var spot = GameFacts.PickSpot(_rng, testing ? GamePlayer.Local.transform.position : null);
+        var spot = GameFacts.PickSpot(_rng, testing ? GamePlayer.Local.At() : null);
         var contact = VipContact.Find(trap ? Voices.Stranger.Id : Voices.Pick(_rng, _book.Current?.Contact, away).Id);
         if (recipe == null || spot == null || contact == null)
         {
@@ -480,7 +480,7 @@ public sealed partial class VipOrdersMod : MelonMod
     }
 
     internal static bool AnyoneWithin(float metres, Vector3 point) =>
-        GamePlayer.PlayerList.ToArray().Any(p => p != null && Vector3.Distance(p.transform.position, point) < metres);
+        GamePlayer.PlayerList.ToArray().Any(p => p != null && Vector3.Distance(p.At(), point) < metres);
 
     private string? _hidFor;
 

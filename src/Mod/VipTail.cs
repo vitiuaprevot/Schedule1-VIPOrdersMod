@@ -55,7 +55,7 @@ public sealed class VipTail : NPC
     public static bool Follow(GamePlayer seller, string client, bool test = false)
     {
         if (_startAt > 0 && !(test && _test)) return false; // one at a time
-        if (test && IsHome(seller.transform.position)) return false;
+        if (test && IsHome(seller.At())) return false;
         _test = test;
         _seller = seller;
         _client = client;
@@ -93,7 +93,7 @@ public sealed class VipTail : NPC
         if (Time.time < _startAt || !CustomNpcsReady || Me is not { } me) return default;
         var native = me.gameObject.GetComponent<Il2CppScheduleOne.NPCs.NPC>();
         if (native == null) return default;
-        var target = _seller.transform.position;
+        var target = _seller.At();
         if (_tail == null)
         {
             if (IsHome(target)) { Stop(); return (TailEnd.None, "", _test); } // already indoors, so there's nobody to follow

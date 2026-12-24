@@ -92,7 +92,7 @@ public sealed partial class VipOrdersMod
         _muscle.Patrol(at);
         if (Time.time < _pitchAt || !AnyoneWithin(25f, at)) return;
         _pitchAt = Time.time + _rng.Next(6, 11);
-        var near = Players().OrderBy(p => Vector3.Distance(p.transform.position, at)).First().transform.position;
+        var near = Players().OrderBy(p => Vector3.Distance(p.At(), at)).First().At();
         rico.Movement.FacePoint(near);
     }
 
@@ -108,7 +108,7 @@ public sealed partial class VipOrdersMod
         _chase = new Chase();
         _runAgainAt = 0;
         if (VipRival.Body is { } legs) rico.Movement.SpeedMultiplier = RivalSpeed / legs.Movement.DefaultWalkSpeed;
-        _muscle.Attack(Players().Where(p => !IsDown(p) && Vector3.Distance(p.transform.position, rico.Position) < 40f).ToArray());
+        _muscle.Attack(Players().Where(p => !IsDown(p) && Vector3.Distance(p.At(), rico.Position) < 40f).ToArray());
         Publish();
     }
 
@@ -117,7 +117,7 @@ public sealed partial class VipOrdersMod
 
     private void RunTick(Il2CppScheduleOne.NPCs.NPC body, int now)
     {
-        var up = Players().Where(p => !IsDown(p)).Select(p => p.transform.position).ToList();
+        var up = Players().Where(p => !IsDown(p)).Select(p => p.At()).ToList();
         switch (_chase!.Tick(0.5, up.Select(p => Vector3.Distance(p, body.transform.position)).ToList(), !body.IsConscious))
         {
             case Flight.Caught: ScaredOff(now); return;
@@ -169,7 +169,7 @@ public sealed partial class VipOrdersMod
         _chase = null;
         _muscle.Leave();
         _hasMuscle = false;
-        if (ran && VipRival.Body is { IsConscious: true } body) VipRival.Run(body, Players().Select(p => p.transform.position).ToList(), _rng);
+        if (ran && VipRival.Body is { IsConscious: true } body) VipRival.Run(body, Players().Select(p => p.At()).ToList(), _rng);
     }
 
     /// <summary>For the test keys.</summary>

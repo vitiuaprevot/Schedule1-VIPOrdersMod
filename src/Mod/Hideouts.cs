@@ -50,7 +50,7 @@ internal static class Hideouts
     /// <summary>Walkable, outdoors, with room to stand, and somewhere <paramref name="walker"/> could walk to.</summary>
     public static List<Place> Find(NPC walker, Vector3 stand, int count, System.Random rng)
     {
-        var players = Player.PlayerList.ToArray().Where(p => p != null).Select(p => p.transform.position).ToList();
+        var players = Player.PlayerList.ToArray().Where(p => p != null).Select(p => p.At()).ToList();
         var eye = stand + Vector3.up * 1.6f;
         var places = new List<Place>();
         // In a random order, stopping once there are enough good ones, so it doesn't make the game stutter.

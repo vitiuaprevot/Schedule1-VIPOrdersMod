@@ -86,7 +86,7 @@ public sealed partial class VipOrdersMod
             return;
         }
         if (VipHitman.Find(_hit.State.Look) is not { Body: { } body } hitman || _prey == null) { HitOver("gone", now); return; }
-        var target = _prey.transform.position;
+        var target = _prey.At();
         float metres = Vector3.Distance(body.transform.position, target);
         switch (_hunt.Tick(0.5, metres, VipTail.IsHome(target) || _prey.CurrentVehicle != null, !body.IsConscious, IsDown(_prey), _nearlyOut == _hit.State.Id || _link.Hurts.Contains(_hit.State.Id)))
         {
@@ -115,12 +115,12 @@ public sealed partial class VipOrdersMod
     {
         if (Time.time < _hitPlaceAt || _pause.On || S1API.GameTime.TimeManager.SleepInProgress || Robber.Fighting || _chase != null || _breakIn != null || _party.Open(GameFacts.Now)) return;
         _hitPlaceAt = Time.time + 5f;
-        var prey = Players().Where(p => !IsDown(p) && p.CurrentVehicle == null && !VipTail.IsHome(p.transform.position) && (!_hit.Test || p == GamePlayer.Local != _hitFriend)).OrderBy(_ => _rng.Next()).FirstOrDefault();
+        var prey = Players().Where(p => !IsDown(p) && p.CurrentVehicle == null && !VipTail.IsHome(p.At()) && (!_hit.Test || p == GamePlayer.Local != _hitFriend)).OrderBy(_ => _rng.Next()).FirstOrDefault();
         var away = Away(GameFacts.Now);
         var tellers = Voices.Regulars.Where(v => v.Id != _hit.State.By && !away.Contains(v.Id)).ToList();
         if (prey == null || tellers.Count == 0 || VipHitman.Find(_hit.State.Look)?.Body is not { } body) return;
         Hideouts.Wake(body);
-        if (!PlaceHitman(body, prey.transform.position)) return;
+        if (!PlaceHitman(body, prey.At())) return;
         _prey = prey;
         _hunt = new Hunt();
         _hitmanOut = true;
@@ -153,7 +153,7 @@ public sealed partial class VipOrdersMod
     {
         if (_hunt == null || VipHitman.Find(_hit.State.Look)?.Body is not { } body) return;
         if (body.Behaviour.CombatBehaviour.Active) body.Behaviour.CombatBehaviour.Disable_Networked(null);
-        if (body.IsConscious) VipRival.Run(body, Players().Select(p => p.transform.position).ToList(), _rng);
+        if (body.IsConscious) VipRival.Run(body, Players().Select(p => p.At()).ToList(), _rng);
     }
 
     private void HitOver(string how, int now)

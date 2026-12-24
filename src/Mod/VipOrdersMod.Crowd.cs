@@ -188,7 +188,7 @@ public sealed partial class VipOrdersMod
     private static void FaceNearest(string id)
     {
         if (VipContact.Find(id) is not { } who) return;
-        var near = GamePlayer.PlayerList.ToArray().Where(p => p != null).OrderBy(p => Vector3.Distance(p.transform.position, who.Position)).FirstOrDefault();
+        var near = GamePlayer.PlayerList.ToArray().Where(p => p != null).OrderBy(p => Vector3.Distance(p.At(), who.Position)).FirstOrDefault();
         if (near != null && Vector3.Distance(near.transform.position, who.Position) < 20f) who.Movement.FacePoint(near.transform.position);
     }
 
