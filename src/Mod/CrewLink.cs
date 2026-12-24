@@ -62,8 +62,11 @@ internal sealed class CrewLink : IDisposable
 
     public string MyRequest { set => _room.Write("Request", value); }
     public string MyReply { set => _room.Write("Reply", value); }
+    /// <summary>The fight with the hitman that this player has nearly lost.</summary>
+    public string MyHurt { set => _room.Write("Hurt", value); }
     public string MyCallOut { set => _room.Write("CallOut", value); }
 
+    public IEnumerable<string> Hurts => All("Hurt");
     public IEnumerable<string> CallOuts => All("CallOut");
     public IEnumerable<string> Requests => All("Request");
     public IEnumerable<string> Replies => All("Reply");

@@ -185,8 +185,13 @@ public abstract class VipContact : NPC
     internal void TextOnly(string text) => Text(text, () => true);
 
     /// <summary>Only on this player's phone.</summary>
-    internal void TextHere(string text) =>
-        Conversation?.SendMessage(new Il2CppScheduleOne.Messaging.Message(text, Il2CppScheduleOne.Messaging.Message.ESenderType.Other, true), 0f, true, false);
+    /// <returns>False if the phone isn't ready for it yet.</returns>
+    internal bool TextHere(string text)
+    {
+        if (Conversation is not { } conversation) return false;
+        conversation.SendMessage(new Il2CppScheduleOne.Messaging.Message(text, Il2CppScheduleOne.Messaging.Message.ESenderType.Other, true), 0f, true, false);
+        return true;
+    }
 
 
     private Response Button(Word word, string text) => new()

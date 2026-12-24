@@ -54,6 +54,19 @@ static class HitTests
         Hunt Struck() { var h = new Hunt(); Run(h, 40, 5f); return h; }
         check("knocked out, he's beaten", Struck().Tick(0.5, 2f, false, true, false) == HuntStep.Beaten);
         check("you go down, he's won", Struck().Tick(0.5, 2f, false, false, true) == HuntStep.Won);
+        check("nearly out, and he takes your cash instead", Struck().Tick(0.5, 2f, false, false, false, true) == HuntStep.Robbed && new Hunt().Tick(0.5, 5f, false, false, false, true) == HuntStep.None);
+        var hurt = new Hurt();
+        check("he has to land a hit first", !hurt.NearlyOut(30f) && !hurt.NearlyOut(31f) && hurt.NearlyOut(20f));
+        var healthy = new Hurt();
+        check("nearly out is 35 health or less", !healthy.NearlyOut(100f) && !healthy.NearlyOut(36f) && healthy.NearlyOut(35f));
+        var hidden = new Hunt();
+        hidden.CallOut();
+        check("called out while you're in a car or at home, he waits until you're out", hidden.Tick(0.5, 10f, true, false, false) == HuntStep.None && hidden.Tick(0.5, 10f, false, false, false) == HuntStep.Strike);
+        var slept = Sent();
+        check("sleep through his evening and he comes the evening after that", slept.PassTime(2 * Day + 7 * 60) && slept.State.From >= 2 * Day + Four && slept.State.Until == 2 * Day + Nine);
+        check("cross someone after midnight and he comes that evening", Sent(Day + 60).State.Until == Day + Nine && Sent(Day + 5 * 60).State.Until == 2 * Day + Nine);
+        check("no call-out key, no word about it", Voices.Regulars.All(v => Voices.HitWarning(v.Id, Grudge.Rico, 2, true, "None", "") is var t && !t.Contains("None") && !t.Contains("press", StringComparison.OrdinalIgnoreCase) && t.Length > 40) && !Popups.InPlace("June", "None").Text.Contains("None"));
+        check("he can't take more than you have", SharedHit.Taken(400, 1000.9f) == 400 && SharedHit.Taken(400, 120.9f) == 120 && SharedHit.Taken(400, -5f) == 0);
         check("both down counts as beaten", Struck().Tick(0.5, 2f, false, true, true) == HuntStep.Beaten);
         check("run far enough and he gives up", Struck().Tick(0.5, 81f, false, false, false) == HuntStep.GaveUp && Struck().Tick(0.5, 70f, false, false, false) == HuntStep.None);
         check("hold out for a minute and a half and he gives up", Run(Struck(), 89, 5f) == HuntStep.None && Run(Struck(), 91, 5f) == HuntStep.GaveUp);
@@ -79,7 +92,7 @@ static class HitTests
                         check($"{v.Name} warns about {why}, look {look}: {mine} / {theirs}", false);
                 }
         check("all looks are different", Enumerable.Range(0, Voices.HitLooks).Select(Voices.HitLook).Distinct().Count() == Voices.HitLooks && Voices.HitLooks == 3);
-        (string Title, string Text)[] pops = [Popups.HitStrikes, Popups.HitStrikesFriend, Popups.HitFound, Popups.HitBeaten(12500), Popups.HitGaveUp, Popups.HitWon, Popups.HitWonFriend, Popups.HitSoon, Popups.HitNoFriend];
+        (string Title, string Text)[] pops = [Popups.HitStrikes, Popups.HitStrikesFriend, Popups.HitFound, Popups.HitBeaten(12500), Popups.HitGaveUp, Popups.HitWon, Popups.HitRobbed(12500), Popups.HitRobbed(0), Popups.HitRobbedFriend, Popups.HitWonFriend, Popups.HitSoon, Popups.HitNoFriend];
         check("hitman pop-ups fit", pops.All(p => p.Title.Length is > 0 and <= 22 && p.Text.Length is > 0 and <= 22));
         foreach (var p in pops.Where(p => p.Title.Length > 22 || p.Text.Length > 22)) Console.WriteLine($"      too long: {p}");
 

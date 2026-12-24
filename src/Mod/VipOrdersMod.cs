@@ -305,7 +305,7 @@ public sealed partial class VipOrdersMod : MelonMod
     {
         if (order.AnyTime || order.Trapped || order.Trap() != null) return;
         foreach (var drop in order.Drops()) _trust.LetDown(drop.Contact);
-        Anger(Grudge.Client);
+        Anger(Grudge.Client, order.Contact);
     }
 
     private void GoToClient()

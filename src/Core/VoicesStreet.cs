@@ -73,6 +73,7 @@ public static partial class Voices
     public static string HitWarning(string teller, Grudge why, int look, bool you, string key, string by)
     {
         var line = Hitmen[teller].Warning;
+        if (key == "None" && line.IndexOf("ook at him", StringComparison.Ordinal) is > 1 and var from) line = line[..(from - 1)].TrimEnd(); // call-outs are off
         if (look == 2) line = line.Replace("He's", "She's").Replace("hes ", "shes ").Replace("so he ", "so she ").Replace("before he ", "before she ").Replace("at him", "at her").Replace("sent him", "sent her");
         if (you) line = line.Replace("following them", "following you");
         var boss = why switch { Grudge.Rico => RivalName, Grudge.Stash => "the gang you robbed", Grudge.Rat when by != "" => Get(by).Name, _ => "someone you let down" };

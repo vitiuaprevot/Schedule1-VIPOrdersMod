@@ -19,7 +19,7 @@ public static class Popups
 
     public static readonly (string Title, string Text) Stakeout = ("Fake meetup is set", "Watch from 15 m away"), StakeoutClose = ("Fake meetup over", "You got too close"),
         StakeoutQuiet = ("Fake meetup over", "You called out no cop"), StakeoutOff = ("Fake meetup is off", "Try again another time");
-    public static (string Title, string Text) InPlace(string name, string key) => ($"{name} is there", $"See a cop? Press {key}");
+    public static (string Title, string Text) InPlace(string name, string key) => ($"{name} is there", key == "None" ? "Look out for cops" : $"See a cop? Press {key}");
     /// <param name="over">See <see cref="Stakeout.Over"/>.</param>
     public static (string Title, string Text) StakeoutOver(string over) => over.EndsWith(":close") ? StakeoutClose : over.EndsWith(":off") ? StakeoutOff : StakeoutQuiet;
     public static (string Title, string Text) CaughtRat(string name) => (Mod, $"{name} is the rat!");
@@ -46,6 +46,8 @@ public static class Popups
 
     public static readonly (string Title, string Text) HitStrikes = ("It's a hitman!", "Fight back or run!"), HitStrikesFriend = ("The hitman strikes!", "Go help your friend"), HitFound = ("Hitman spotted!", "No knife this time"),
         HitGaveUp = ("The hitman gave up", "You're safe for now"), HitWon = ("The hitman got you", "That was the job"), HitWonFriend = ("The hitman is gone", "Your friend is down"), HitSoon = ("Test key", "A hitman's on his way"), HitNoFriend = ("Test key", "Nobody else is here");
+    public static readonly (string Title, string Text) HitRobbedFriend = ("The hitman is gone", "He robbed your friend");
+    public static (string Title, string Text) HitRobbed(int cash) => ("The hitman got you", cash == 0 ? "You had no cash" : $"He took ${cash.ToString("N0", CultureInfo.InvariantCulture)}");
     public static (string Title, string Text) HitBeaten(int cash) => ("The hitman is down", $"You each get ${cash.ToString("N0", CultureInfo.InvariantCulture)}");
 
     private const float NearClient = 60f;

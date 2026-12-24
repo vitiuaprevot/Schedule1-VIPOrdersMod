@@ -22,7 +22,7 @@ public sealed record HitState
 /// <summary>Someone the crew crossed sends a hitman, some evening soon. Only the host's game changes it.</summary>
 public sealed class Hit
 {
-    private const int Opens = 16 * 60, LatestStart = 20 * 60, Closes = 21 * 60, TestLasts = 600, QuietDays = 5, Evenings = 3;
+    private const int SmallHours = 4 * 60, Opens = 16 * 60, LatestStart = 20 * 60, Closes = 21 * 60, TestLasts = 600, QuietDays = 5, Evenings = 3;
     private const double Chance = 0.35;
 
     private HitState? _real; // while a test one is about
@@ -44,7 +44,7 @@ public sealed class Hit
     public bool Anger(Random rng, int now, Grudge why, string by = "")
     {
         if (Going || now < State.FreeAt || rng.NextDouble() >= Chance) return false;
-        int day = now / OrderBook.Day + 1;
+        int day = now / OrderBook.Day + (now % OrderBook.Day < SmallHours ? 0 : 1);
         State = new HitState { Id = NewId(), Why = why, By = by, Look = rng.Next(Voices.HitLooks), From = day * OrderBook.Day + rng.Next(Opens, LatestStart), Until = day * OrderBook.Day + Closes, FreeAt = State.FreeAt };
         return true;
     }
@@ -65,7 +65,7 @@ public sealed class Hit
         if (!Going || now < State.Until) return false;
         if (State.Test) { EndTest(); return true; }
         if (State.Tries + 1 >= Evenings) { Finish(now); return true; }
-        int day = now / OrderBook.Day + 1;
+        int day = now / OrderBook.Day + (now % OrderBook.Day < Opens ? 0 : 1); // they may have slept through his evening
         State = State with { From = day * OrderBook.Day + State.From % OrderBook.Day, Until = day * OrderBook.Day + Closes, Tries = State.Tries + 1 };
         return true;
     }
@@ -88,9 +88,24 @@ public sealed class Hit
 }
 
 /// <summary>Lost: he can't see them any more, so he has to find them again.</summary>
-public enum HuntStep { None, Lost, Strike, Beaten, Won, GaveUp }
+public enum HuntStep { None, Lost, Strike, Beaten, Won, Robbed, GaveUp }
 
 /// <summary>Him following someone, and then the fight.</summary>
+/// <summary>How badly the one he's fighting is hurt. Their own game keeps this, because it's the only one that knows when they heal.</summary>
+public sealed class Hurt
+{
+    /// <summary>Two more hits would put them out, and alone that means going back to the last save. So he takes their cash instead.</summary>
+    private const float Enough = 35f;
+    private float _most;
+
+    /// <summary>Call often, from when he strikes. He has to have hit them first.</summary>
+    public bool NearlyOut(float health)
+    {
+        _most = Math.Max(_most, health);
+        return health <= Enough && health < _most;
+    }
+}
+
 public sealed class Hunt
 {
     private const float Close = 14f, Keeps = 11f, TooFar = 75f, FightTooFar = 80f;
@@ -111,14 +126,14 @@ public sealed class Hunt
     /// <param name="metres">How far he is from the one he's after.</param>
     /// <param name="knockedOut">He is.</param>
     /// <param name="targetDown">They're out, or arrested.</param>
-    public HuntStep Tick(double seconds, float metres, bool indoors, bool knockedOut, bool targetDown)
+    public HuntStep Tick(double seconds, float metres, bool indoors, bool knockedOut, bool targetDown, bool nearlyOut = false)
     {
         if (knockedOut) return HuntStep.Beaten;
         _time += seconds;
-        if (Fighting) return targetDown ? HuntStep.Won : metres > FightTooFar || _time > FightsFor ? HuntStep.GaveUp : HuntStep.None;
+        if (Fighting) return targetDown ? HuntStep.Won : nearlyOut ? HuntStep.Robbed : metres > FightTooFar || _time > FightsFor ? HuntStep.GaveUp : HuntStep.None;
         if (targetDown || _time > FollowsFor) return HuntStep.GaveUp;
         if (!indoors && metres <= Close) _near += seconds;
-        if (Found || _near > StrikesAfter && metres <= Close && !indoors)
+        if (!indoors && (Found || _near > StrikesAfter && metres <= Close))
         {
             Fighting = true;
             _time = 0;
@@ -144,6 +159,9 @@ public sealed record SharedHit(string Id, Grudge Why, string By, int Look, strin
         : new(hit.State.Id, hit.State.Why, by != "" ? by : hit.State.By, hit.State.Look, teller, target, hunt.Fighting, hunt.Found, over, cash);
 
     public bool On => Target != "";
+
+    /// <summary>What he gets out of their pocket.</summary>
+    public static int Taken(int wants, float cash) => System.Math.Max(0, System.Math.Min(wants, (int)cash));
 
     /// <summary>Whether this player gets the warning: the other one, or the one he's after when they play alone.</summary>
     public bool Tells(string me, int players) => On && (players < 2 || me != Target);

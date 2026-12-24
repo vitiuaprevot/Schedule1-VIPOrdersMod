@@ -17,6 +17,8 @@ public sealed partial class VipOrdersMod
     private SharedHit? _danger;
     private string _hitTeller = "", _hitOver = "", _toldHit = "", _toldFound = "", _toldStrike = "";
     private string? _toldHitOver;
+    private Hurt? _hurt;
+    private string _nearlyOut = "";
     private int _hitCash;
     private bool _hitFriend, _hitmanOut;
     private float _hitPlaceAt, _hitChaseAt;
@@ -29,6 +31,8 @@ public sealed partial class VipOrdersMod
         _danger = null;
         _hitTeller = _hitOver = _toldHit = _toldFound = _toldStrike = "";
         _toldHitOver = null;
+        _hurt = null;
+        _nearlyOut = "";
         _hitCash = 0;
         _hitFriend = false;
         _hitmanOut = true;
@@ -77,17 +81,18 @@ public sealed partial class VipOrdersMod
         if (_hunt == null)
         {
             if (_hitmanOut) _hitmanOut = !VipHitman.SendHome();
-            if (_hit.PassTime(now)) { Hideouts.Log("The hitman didn't make it this evening."); return; }
+            if (!_pause.On && _hit.PassTime(now)) { Hideouts.Log("The hitman didn't make it this evening."); return; }
             if (_hit.Due(now)) SendHitman();
             return;
         }
         if (VipHitman.Find(_hit.State.Look) is not { Body: { } body } hitman || _prey == null) { HitOver("gone", now); return; }
         var target = _prey.transform.position;
         float metres = Vector3.Distance(body.transform.position, target);
-        switch (_hunt.Tick(0.5, metres, VipTail.IsHome(target) || _prey.CurrentVehicle != null, !body.IsConscious, IsDown(_prey)))
+        switch (_hunt.Tick(0.5, metres, VipTail.IsHome(target) || _prey.CurrentVehicle != null, !body.IsConscious, IsDown(_prey), _nearlyOut == _hit.State.Id || _link.Hurts.Contains(_hit.State.Id)))
         {
             case HuntStep.Beaten: HitOver("beaten", now); return;
             case HuntStep.Won: HitOver("won", now); return;
+            case HuntStep.Robbed: HitOver("robbed", now); return;
             case HuntStep.GaveUp: HitOver("gone", now); return;
             case HuntStep.Strike:
                 Hideouts.Log($"The hitman strikes from {metres:F0} m{(_hunt.Found ? ", without a knife" : "")}.");
@@ -157,7 +162,7 @@ public sealed partial class VipOrdersMod
         CalmHitman();
         _hitOver = $"{_hit.State.Id}:{how}:{(_prey == null ? "" : _prey.PlayerCode)}";
         _hitCash = 300 + 100 * _book.Progress.Level;
-        if (how != "won") VipContact.Find(_hitTeller)?.TextOnly(how == "beaten" ? Voices.HitBeaten(_hitTeller) : Voices.HitGone(_hitTeller));
+        if (how is not ("won" or "robbed")) VipContact.Find(_hitTeller)?.TextOnly(how == "beaten" ? Voices.HitBeaten(_hitTeller) : Voices.HitGone(_hitTeller));
         _hunt = null;
         _prey = null;
         _hit.Finish(now);
@@ -182,13 +187,18 @@ public sealed partial class VipOrdersMod
         if (_danger is not { } h || Time.unscaledTime < _readyAt + 5f) return;
         var me = GamePlayer.Local.PlayerCode;
         bool mine = h.Target == me;
-        if (h.Tells(me, GamePlayer.PlayerList.Count) && !h.Fighting && _toldHit != h.Id)
+        if (h.Tells(me, GamePlayer.PlayerList.Count) && !h.Fighting && _toldHit != h.Id && VipContact.Find(h.Teller) is { } teller)
         {
-            _toldHit = h.Id;
-            VipContact.Find(h.Teller)?.TextHere(Voices.HitWarning(h.Teller, h.Why, h.Look, mine, Settings.CallOutKey.ToString(), h.By));
+            if (teller.TextHere(Voices.HitWarning(h.Teller, h.Why, h.Look, mine, Settings.CallOutKey.ToString(), h.By))) _toldHit = h.Id;
         }
         if (h.Found && _toldFound != h.Id) { _toldFound = h.Id; Notify(Popups.HitFound); }
         if (h.Fighting && _toldStrike != h.Id) { _toldStrike = h.Id; Notify(mine ? Popups.HitStrikes : Popups.HitStrikesFriend); }
+        if (!mine || !h.Fighting) _hurt = null;
+        else if ((_hurt ??= new Hurt()).NearlyOut(GamePlayer.Local.Health.CurrentHealth))
+        {
+            if (IsHost) _nearlyOut = h.Id;
+            else _link.MyHurt = h.Id;
+        }
         if (_toldHitOver == null) { _toldHitOver = h.Over; return; }
         if (h.Over == _toldHitOver) return;
         _toldHitOver = h.Over;
@@ -199,6 +209,12 @@ public sealed partial class VipOrdersMod
             case "beaten":
                 Notify(Popups.HitBeaten(h.Cash));
                 Inventory.Pay(h.Cash);
+                break;
+            case "robbed":
+                if (parts[2] != me) { Notify(Popups.HitRobbedFriend); break; }
+                int taken = SharedHit.Taken(h.Cash, S1API.Money.Money.GetCashBalance());
+                if (taken > 0) Inventory.Pay(-taken);
+                Notify(Popups.HitRobbed(taken));
                 break;
             case "won": Notify(parts[2] == me ? Popups.HitWon : Popups.HitWonFriend); break;
             default: Notify(Popups.HitGaveUp); break;

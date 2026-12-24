@@ -37,7 +37,7 @@ This is an unofficial fan-made mod. It isn't made or supported by the game's dev
 - **The hitman:** scare off Rico, rob a stash, let a real client down or tell a rat "We're done", and about one time in three they pay someone to hurt you. He comes the next evening between 4pm and 9pm, and there are at least five days between two of them.
 - **Your friend gets the warning, not you.** A regular texts the other player who sent him and what he looks like. Playing alone, you get the text yourself.
 - **He follows you, then strikes** with a knife after about 30 seconds close by. Look at him and press **G** before that (either of you can) and he has to go for it at once, without the knife. He won't strike while you're in a car or in your own place.
-- **Knock him out** and you each get cash. Get more than 80 metres away, or hold out for 90 seconds, and he gives up.
+- **Knock him out** and you each get cash. Get more than 80 metres away, or hold out for 90 seconds, and he gives up. If he gets the better of you, he stops before you're out and takes the same amount from your cash.
 - **Call it off** by text if you don't like it. That's free if it was a cop or a robber, but counts as a missed deadline if the client was real. They'll tell you which.
 - **Plans change:** about 1 in 4 meetups move to a new place when you first get close.
 - **Two-person jobs:** with two or more players in the game, about 1 in 4 orders from level 2 has two clients at two places far apart, each wanting half. Hand over both within 30 in-game minutes (about 30 seconds) of each other for 50% extra. Slower than that, or alone, the second half still pays its normal price. If it's a trap, only one of the two clients is bad.
