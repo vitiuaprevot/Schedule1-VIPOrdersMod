@@ -78,7 +78,7 @@ public sealed partial class VipOrdersMod
         if (!_rat.PoliceCome) return;
         if (_police) { Lookouts.Hold(stand); return; }
         Hideouts.Tell = bait.AnyTime;
-        Safely("hide anyone", () => _police = Lookouts.Hide(suspect, stand, _rng) > 0);
+        Safely("hide anyone", () => _police = Lookouts.Hide(stand, _rng) > 0);
         if (_police) return;
         // A quiet night has to mean something, so without police there's no meetup.
         LoggerInstance.Msg("The fake meetup was called off.");

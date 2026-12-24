@@ -143,7 +143,6 @@ public sealed partial class VipOrdersMod
         CloseDoor();
         _show = _placedFor = "";
         _showUntil = _upAt = 0;
-        _wentHome = false;
         VipContact.Find(_party.State.Host)?.TextOnly(Voices.PartyMoved(_party.State.Host));
     }
 
@@ -155,7 +154,7 @@ public sealed partial class VipOrdersMod
             case Knock.Send:
                 Hideouts.Tell = _party.State.Test;
                 bool sent = false;
-                if (VipContact.Find(_party.State.Host) is { } host) Safely("send an officer", () => sent = Lookouts.Hide(host, stand, _rng, 1) > 0);
+                if (VipContact.Find(_party.State.Host) is { } host) Safely("send an officer", () => sent = Lookouts.Hide(stand, _rng, 1) > 0);
                 if (!sent) { _door.Skip(time); Lookouts.Release(); return; }
                 _door.Sent(time);
                 Lookouts.WalkTo(stand);
@@ -268,7 +267,7 @@ public sealed partial class VipOrdersMod
     }
 
     private static List<VipContact> PeopleNear(Vector3 stand) => Voices.Regulars.Concat(Voices.Crowd).Select(v => VipContact.Find(v.Id))
-        .Where(c => c != null && Vector3.Distance(c.Position, stand) < 12f && Body(c) is { IsConscious: true }).Select(c => c!).ToList();
+        .Where(c => c != null && Indoors.InUse(c) && Vector3.Distance(c.Position, stand) < 12f && Body(c) is { IsConscious: true }).Select(c => c!).ToList();
 
     /// <summary>People talk to each other while the music's on.</summary>
     private void Chat(SharedParty p)

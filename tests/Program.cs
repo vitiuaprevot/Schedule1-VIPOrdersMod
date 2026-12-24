@@ -190,13 +190,23 @@ Check("and stays put", meetup.Next("dez", "diner", true, 1) == new Move(null, fa
 Check("comes back if the game moved them", meetup.Next("dez", "diner", false, 90) == new Move(null, true));
 Check("a new spot moves the same client, even with someone near", meetup.Next("dez", "docks", true, 1) == new Move(null, true));
 Check("a new client replaces the old one, even with someone near", meetup.Next("june", "docks", true, 90) == new Move("dez", true));
-Check("doesn't vanish in front of anyone", meetup.Next(null, null, true, 0) == new Move(null, false));
-Check("goes home once nobody's near", meetup.Next(null, null, false, 0) == new Move("june", false));
-var lastMeet = new Meetup(); lastMeet.Next("dez", "docks", false, 90);
-Check("someone else at another spot isn't in the way", !lastMeet.InTheWay("dez", new Drop[] { new("june", "diner", Kind.Real) }));
-Check("nor is your own spot", !lastMeet.InTheWay("dez", new Drop[] { new("dez", "docks", Kind.Real) }));
-Check("the last client is in the way of a new one at the same spot", lastMeet.InTheWay("dez", new Drop[] { new("june", "docks", Kind.Real) }));
+Check("stays while the music's still on", meetup.Next(null, null, true, 0) == new Move(null, false));
+Check("goes as soon as it's over", meetup.Next(null, null, false, 0) == new Move("june", false));
 Check("and only once", meetup.Next(null, null, false, 0) == new Move(null, false));
+
+// Nobody stands around
+
+Check("they take the nearest door", GoingIn.Best(new WayIn[] { new(1, 50, 90), new(2, 20, 90) }).First().Id == 2);
+Check("but not past a player", GoingIn.Best(new WayIn[] { new(1, 50, 90), new(2, 20, 5) }).First().Id == 1);
+Check("unless the other one's far away", GoingIn.Best(new WayIn[] { new(1, 90, 95), new(2, 20, 5) }).First().Id == 2);
+Check("with nobody near they're indoors at once", GoingIn.Next(0, false, false, false, 60) == GoStep.Enter);
+Check("even if they were knocked out", GoingIn.Next(0, false, true, false, 60) == GoStep.Enter);
+Check("with someone near they walk there", GoingIn.Next(0, true, false, false, 60) == GoStep.Walk);
+Check("and go in at the door", GoingIn.Next(30, true, false, false, 1.5f) == GoStep.Enter);
+Check("they finish a fight or a talk first", GoingIn.Next(30, true, false, true, 1.5f) == GoStep.Wait);
+Check("knocked out, they lie there for a bit", GoingIn.Next(5, true, true, false, 60) == GoStep.Wait);
+Check("and then get up", GoingIn.Next(21, true, true, false, 60) == GoStep.GetUp);
+Check("nobody's stuck outside for long", GoingIn.Next(91, true, false, false, 60) == GoStep.Enter);
 
 // Either player can answer a text
 

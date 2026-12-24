@@ -16,6 +16,7 @@ public abstract class VipHitman : NPC
     protected abstract int Number { get; }
     protected abstract void Dress(NPCPrefabBuilder.AvatarDefaultsBuilder a);
 
+    /// <summary>Only for the moment after loading, before they're indoors.</summary>
     private Vector3 Home => new(-60f - 1.5f * Number, 1.06f, 72f);
 
     public override bool IsPhysical => true;
@@ -46,22 +47,6 @@ public abstract class VipHitman : NPC
 
     internal static VipHitman? Find(int look) => All.OfType<VipHitman>().LastOrDefault(h => h.Number == look && h.gameObject != null);
     internal GameNpc? Body => gameObject.GetComponent<GameNpc>();
-
-    /// <summary>Back to where they wait, once nobody can see it. True when they're there.</summary>
-    internal static bool SendHome()
-    {
-        bool all = true;
-        foreach (var h in All.OfType<VipHitman>().Where(h => h.gameObject != null))
-        {
-            if (Vector3.Distance(h.Position, h.Home) < 6f) continue;
-            if (VipOrdersMod.AnyoneWithin(40f, h.Position)) { all = false; continue; }
-            h.Movement.SpeedMultiplier = 1f;
-            Hideouts.Wake(h.Body);
-            h.Body?.Movement.Stop();
-            h.Movement.Warp(h.Home);
-        }
-        return all;
-    }
 }
 
 public sealed class VipHitmanCap : VipHitman

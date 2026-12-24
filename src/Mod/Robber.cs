@@ -16,19 +16,27 @@ internal static class Robber
 
     private const float GetsAwayAfter = 90f, GetsAwayAt = 60f;
 
-    private static readonly List<(CartelGoon Goon, Vector3? To)> Leaving = new();
+    private sealed class Leaver
+    {
+        public CartelGoon? Goon;
+        public Vector3? To;
+        public bool ToDoor;
+        public float Until = Time.time + 90f;
+    }
+
+    private static readonly List<Leaver> Leaving = new();
     private static CartelGoon? _goon;
     private static Vector3 _spot;
     private static Player? _seller;
     private static float _until, _chaseAgainAt, _placedAt;
 
     /// <summary>Puts a robber near the client. False if none is free or there's nowhere to stand.</summary>
-    public static bool Hide(VipContact client, Vector3 stand, System.Random rng)
+    public static bool Hide(Vector3 stand, System.Random rng)
     {
         Leave();
         var pool = Cartel.Instance == null ? null : Cartel.Instance.GoonPool;
         if (pool == null || pool.UnspawnedGoonCount == 0) return false;
-        var place = Hideouts.Find(client, stand, 1, rng).FirstOrDefault();
+        var place = Hideouts.Find(stand, 1, rng).FirstOrDefault();
         if (place.FromClient == 0) return false;
         _spot = new Vector3(place.X, place.Y, place.Z);
         _goon = pool.SpawnGoon(_spot);
@@ -92,8 +100,8 @@ internal static class Robber
         return true;
     }
 
-    /// <summary>They go once nobody's close enough to see it.</summary>
-    /// <param name="from">Walk away from here, for one who got away.</param>
+    /// <summary>They walk to a building and go in, or are gone at once if nobody's near.</summary>
+    /// <param name="from">Run away from here first, for one who got away.</param>
     public static void Leave(Vector3? from = null)
     {
         if (_goon != null)
@@ -109,7 +117,8 @@ internal static class Robber
     internal static void SendOff(CartelGoon goon, Vector3? from)
     {
         if (goon.Behaviour.CombatBehaviour.Active) goon.Behaviour.CombatBehaviour.Disable_Networked(null);
-        Leaving.Add((goon, from is { } point ? WayOut(goon, point) : null));
+        var way = from is { } point ? WayOut(goon, point) : null;
+        Leaving.Add(new Leaver { Goon = goon, To = way ?? Indoors.DoorFor(goon), ToDoor = way == null });
     }
 
     private static Vector3? WayOut(CartelGoon goon, Vector3 from)
@@ -152,11 +161,18 @@ internal static class Robber
     {
         for (int i = Leaving.Count - 1; i >= 0; i--)
         {
-            var (goon, to) = Leaving[i];
+            var leaver = Leaving[i];
+            var goon = leaver.Goon;
             if (goon != null && goon.IsGoonSpawned && VipOrdersMod.AnyoneWithin(40f, goon.transform.position))
             {
-                if (to is { } point && goon.IsConscious && Vector3.Distance(goon.transform.position, point) > 3f) goon.Movement.SetDestination(point);
-                continue;
+                if (!goon.IsConscious) continue; // the game leaves people lying there too
+                bool there = leaver.To is { } point && Vector3.Distance(goon.transform.position, point) < 3f;
+                if (there && !leaver.ToDoor) (leaver.To, leaver.ToDoor, there) = (Indoors.DoorFor(goon), true, false);
+                if (!there && Time.time < leaver.Until)
+                {
+                    if (leaver.To is { } to) goon.Movement.SetDestination(to);
+                    continue;
+                }
             }
             if (goon != null) Routine(goon, true);
             if (goon != null && goon.IsGoonSpawned) goon.Despawn();

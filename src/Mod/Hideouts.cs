@@ -42,14 +42,18 @@ internal static class Hideouts
     }
 
     // Their daily routine doesn't count, or it would walk them away from the spot.
-    private static bool Busy(NPC who) => who.Behaviour.activeBehaviour is { } doing && doing.TryCast<Il2CppScheduleOne.NPCs.Behaviour.ScheduleBehaviour>() == null;
+    internal static bool Busy(NPC who) => who.Behaviour.activeBehaviour is { } doing && doing.TryCast<Il2CppScheduleOne.NPCs.Behaviour.ScheduleBehaviour>() == null;
 
-    public static List<Place> Find(VipContact client, Vector3 stand, int count, System.Random rng) =>
-        client.gameObject.GetComponent<NPC>() is { } npc ? Find(npc, stand, count, rng) : new();
-
-    /// <summary>Walkable, outdoors, with room to stand, and somewhere <paramref name="walker"/> could walk to.</summary>
-    public static List<Place> Find(NPC walker, Vector3 stand, int count, System.Random rng)
+    private static bool Joined(Vector3 from, Vector3 to)
     {
+        var path = new NavMeshPath();
+        return NavMesh.CalculatePath(from, to, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete;
+    }
+
+    /// <summary>Walkable, outdoors, with room to stand, and with a way to walk from there to <paramref name="stand"/>.</summary>
+    public static List<Place> Find(Vector3 stand, int count, System.Random rng)
+    {
+        Vector3? middle = NavMesh.SamplePosition(stand, out var ground, 3f, NavMesh.AllAreas) ? ground.position : null;
         var players = Player.PlayerList.ToArray().Where(p => p != null).Select(p => p.At()).ToList();
         var eye = stand + Vector3.up * 1.6f;
         var places = new List<Place>();
@@ -65,7 +69,7 @@ internal static class Hideouts
             var head = spot + Vector3.up * 1.6f;
             if (Physics.Raycast(head, Vector3.up, 30f, World, QueryTriggerInteraction.Ignore)) continue; // indoors
             if (Physics.CheckSphere(spot + Vector3.up, 0.35f, World, QueryTriggerInteraction.Ignore)) continue; // inside something
-            if (!walker.Movement.CanGetTo(spot, 1.5f)) continue;
+            if (middle is { } to && !Joined(spot, to)) continue;
             var cover = Sees(eye, head) ? Cover.Open : SeenNearby(eye, head) ? Cover.Corner : Cover.Behind;
             float fromPlayer = players.Count == 0 ? 999f : players.Min(p => Vector3.Distance(p, spot) is var d && d < 80f && Sees(p + Vector3.up * 1.6f, head) ? 0f : d); // nobody may see them turn up
             places.Add(new Place(spot.x, spot.y, spot.z, Vector3.Distance(spot, stand), fromPlayer, cover));

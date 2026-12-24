@@ -32,8 +32,8 @@ public abstract class VipContact : NPC
 
     internal Voice Voice => Voices.Get(VoiceId);
 
-    /// <summary>Where they stand when there's no meetup, side by side.</summary>
-    internal Vector3 Home => Voices.Crowd.ToList().FindIndex(v => v.Id == VoiceId) is >= 0 and var goer
+    /// <summary>Only for the moment after loading, before they're indoors.</summary>
+    private Vector3 Home => Voices.Crowd.ToList().FindIndex(v => v.Id == VoiceId) is >= 0 and var goer
         ? new(-50f + 1.5f * goer, 1.06f, 72f) : new(-50f + 1.5f * (Voices.Regulars.ToList().FindIndex(v => v.Id == VoiceId) + 1), 1.06f, 70f);
 
     public override bool IsPhysical => true;

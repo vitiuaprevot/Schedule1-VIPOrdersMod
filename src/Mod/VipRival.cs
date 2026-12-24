@@ -16,7 +16,8 @@ namespace VipOrders;
 /// <summary>Another dealer, who sells to the crew's regulars. The host's game moves him.</summary>
 public sealed class VipRival : NPC
 {
-    internal static readonly Vector3 Home = new(-61.5f, 1.06f, 70f);
+    /// <summary>Only for the moment after loading, before he's indoors.</summary>
+    private static readonly Vector3 Home = new(-61.5f, 1.06f, 70f);
     private const string Selling = "vip_rival_selling", Idle = "vip_rival_idle";
 
     /// <summary>A player told him to leave.</summary>

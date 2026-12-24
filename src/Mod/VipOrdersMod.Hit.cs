@@ -20,7 +20,7 @@ public sealed partial class VipOrdersMod
     private Hurt? _hurt;
     private string _nearlyOut = "";
     private int _hitCash;
-    private bool _hitFriend, _hitmanOut;
+    private bool _hitFriend;
     private float _hitPlaceAt, _hitChaseAt;
 
     private void ForgetHit()
@@ -35,7 +35,6 @@ public sealed partial class VipOrdersMod
         _nearlyOut = "";
         _hitCash = 0;
         _hitFriend = false;
-        _hitmanOut = true;
         _hitPlaceAt = _hitChaseAt = 0;
     }
 
@@ -80,7 +79,6 @@ public sealed partial class VipOrdersMod
         if (!S1API.Entities.NPC.CustomNpcsReady) return;
         if (_hunt == null)
         {
-            if (_hitmanOut) _hitmanOut = !VipHitman.SendHome();
             if (!_pause.On && _hit.PassTime(now)) { Hideouts.Log("The hitman didn't make it this evening."); return; }
             if (_hit.Due(now)) SendHitman();
             return;
@@ -99,7 +97,7 @@ public sealed partial class VipOrdersMod
                 Publish();
                 break;
             case HuntStep.Lost:
-                if (!AnyoneWithin(35f, body.transform.position)) PlaceHitman(body, target);
+                if (!AnyoneWithin(35f, body.transform.position)) PlaceHitman(hitman, target);
                 return;
         }
         if (_hunt.Fighting) { Fight(hitman, body); return; }
@@ -118,24 +116,21 @@ public sealed partial class VipOrdersMod
         var prey = Players().Where(p => !IsDown(p) && p.CurrentVehicle == null && !VipTail.IsHome(p.At()) && (!_hit.Test || p == GamePlayer.Local != _hitFriend)).OrderBy(_ => _rng.Next()).FirstOrDefault();
         var away = Away(GameFacts.Now);
         var tellers = Voices.Regulars.Where(v => v.Id != _hit.State.By && !away.Contains(v.Id)).ToList();
-        if (prey == null || tellers.Count == 0 || VipHitman.Find(_hit.State.Look)?.Body is not { } body) return;
-        Hideouts.Wake(body);
-        if (!PlaceHitman(body, prey.At())) return;
+        if (prey == null || tellers.Count == 0 || VipHitman.Find(_hit.State.Look) is not { } hitman) return;
+        if (!PlaceHitman(hitman, prey.At())) return;
         _prey = prey;
         _hunt = new Hunt();
-        _hitmanOut = true;
         _hitChaseAt = 0;
         _hitTeller = tellers[_rng.Next(tellers.Count)].Id;
         Hideouts.Log($"A hitman is after a player ({_hit.State.Why}, look {_hit.State.Look}).");
         Publish();
     }
 
-    private bool PlaceHitman(Il2CppScheduleOne.NPCs.NPC body, Vector3 target)
+    private bool PlaceHitman(VipHitman hitman, Vector3 target)
     {
-        var place = Hideouts.Find(body, target, 1, _rng).FirstOrDefault();
+        var place = Hideouts.Find(target, 1, _rng).FirstOrDefault();
         if (place.FromClient == 0) return false;
-        body.Movement.Stop();
-        body.Movement.Warp(new Vector3(place.X, place.Y, place.Z));
+        Indoors.BringOut(hitman, new Vector3(place.X, place.Y, place.Z));
         return true;
     }
 
@@ -151,9 +146,10 @@ public sealed partial class VipOrdersMod
 
     private void CalmHitman()
     {
-        if (_hunt == null || VipHitman.Find(_hit.State.Look)?.Body is not { } body) return;
+        if (_hunt == null || VipHitman.Find(_hit.State.Look) is not { Body: { } body } hitman) return;
         if (body.Behaviour.CombatBehaviour.Active) body.Behaviour.CombatBehaviour.Disable_Networked(null);
-        if (body.IsConscious) VipRival.Run(body, Players().Select(p => p.At()).ToList(), _rng);
+        hitman.Movement.SpeedMultiplier = 2f; // he doesn't hang about
+        Indoors.Done(hitman);
     }
 
     private void HitOver(string how, int now)

@@ -29,11 +29,11 @@ internal static class Lookouts
     public static bool IsHiding(Vector3 point) => Hidden.Any(h => h.Officer != null && Vector3.Distance(h.Officer.transform.position, point) < 6f);
 
     /// <summary>Puts one or two officers near the client and says how many. None if there's no officer or nowhere to stand.</summary>
-    public static int Hide(VipContact client, Vector3 stand, System.Random rng, int? count = null)
+    public static int Hide(Vector3 stand, System.Random rng, int? count = null)
     {
         Release();
         _placedAt = Time.time;
-        foreach (var place in Hideouts.Find(client, stand, count ?? rng.Next(1, 3), rng))
+        foreach (var place in Hideouts.Find(stand, count ?? rng.Next(1, 3), rng))
         {
             var officer = FromStation(stand) ?? FromTheStreets();
             if (officer == null) break;

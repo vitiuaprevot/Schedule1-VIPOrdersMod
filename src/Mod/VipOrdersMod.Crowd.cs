@@ -15,7 +15,7 @@ public sealed partial class VipOrdersMod
     private const float AfterParty = 45f, RunFor = 12f;
 
     private enum Doing { Nothing, Dancing, Drinking }
-    private enum Whereabouts { Home, Coming, Here, Leaving }
+    private enum Whereabouts { Home, Coming, Here, Running }
 
     private sealed class Goer
     {
@@ -23,14 +23,12 @@ public sealed partial class VipOrdersMod
         public Doing Doing;
         public string Dance = "";
         public float ChangeAt;
-        public Vector3 Way; // where they came from or are going
     }
 
     private readonly Dictionary<string, Goer> _goers = new();
     private PartyFloor? _floor;
     private Hype _hype = new();
     private string _show = "";
-    private bool _wentHome;
     private float _showUntil, _runUntil, _nextArrival;
 
     private void ForgetCrowd()
@@ -58,7 +56,6 @@ public sealed partial class VipOrdersMod
         _hype = new Hype(_party.Served);
         _show = _party.State.Spot;
         _showUntil = 0;
-        _wentHome = false;
         _floor = PartyFloor.At(_party.State.Spot);
         // The host first, nearest to the middle.
         var guests = _party.State.Guests.Select(g => g.Contact).Where(id => !Party.IsCrowd(id)).OrderBy(id => id != _party.State.Host).ToList();
@@ -86,7 +83,6 @@ public sealed partial class VipOrdersMod
         if (Time.time < _runUntil) return;
 
         bool on = _show != "";
-        if (!open && !on && !_wentHome) WalkOff();
         int come = on ? Hype.Crowd(_hype.Level, Voices.Crowd.Count) : 0;
         for (int i = 0; i < Voices.Crowd.Count; i++)
         {
@@ -102,26 +98,26 @@ public sealed partial class VipOrdersMod
         var goer = State(id);
         if (goer.Where == Whereabouts.Home && !wanted || VipContact.Find(id) is not { } who || Body(who) is not { } body) return;
         var place = _places[id];
-        if (body.IsConscious) _down.Remove(id); else { if (goer.Where != Whereabouts.Home) { GetUp(who); return; } }
+        if (!wanted)
+        {
+            Stop(id);
+            Indoors.Done(who);
+            goer.Where = Whereabouts.Home;
+            return;
+        }
+        if (body.IsConscious) _down.Remove(id); else if (goer.Where != Whereabouts.Home) { GetUp(who); return; }
         switch (goer.Where)
         {
-            case Whereabouts.Home when Time.time >= _nextArrival:
-                Hideouts.Wake(body);
-                who.Movement.SpeedMultiplier = 1f;
-                if (!AnyoneWithin(40f, _floor!.Middle)) { who.Movement.Warp(place); goer.Where = Whereabouts.Here; break; }
-                _nextArrival = Time.time + 2.5f;
-                var from = Hideouts.Find(body, _floor.Middle, 1, _rng).FirstOrDefault();
-                if (from.FromClient == 0) return; // nowhere to come from without being seen, so later
-                goer.Way = new Vector3(from.X, from.Y, from.Z);
-                who.Movement.Warp(goer.Way);
+            case Whereabouts.Home when Indoors.TurnBack(who): // hadn't left yet
                 goer.Where = Whereabouts.Coming;
                 break;
-            case Whereabouts.Coming when !wanted:
-            case Whereabouts.Here when !wanted:
-                Stop(id);
-                if (goer.Way == default && Hideouts.Find(body, _floor!.Middle, 1, _rng).FirstOrDefault() is { FromClient: > 0 } to) goer.Way = new Vector3(to.X, to.Y, to.Z);
-                if (goer.Way != default) body.Movement.SetDestination(goer.Way);
-                goer.Where = Whereabouts.Leaving;
+            case Whereabouts.Home when Time.time >= _nextArrival:
+                if (!AnyoneWithin(40f, _floor!.Middle)) { Indoors.BringOut(who, place); goer.Where = Whereabouts.Here; break; }
+                _nextArrival = Time.time + 2.5f;
+                var from = Hideouts.Find(_floor.Middle, 1, _rng).FirstOrDefault();
+                if (from.FromClient == 0) return; // nowhere to come from without being seen, so later
+                Indoors.BringOut(who, new Vector3(from.X, from.Y, from.Z));
+                goer.Where = Whereabouts.Coming;
                 break;
             case Whereabouts.Here when Vector3.Distance(who.Position, place) >= 3f: // pushed aside
                 goer.Where = Whereabouts.Coming;
@@ -130,41 +126,20 @@ public sealed partial class VipOrdersMod
                 if (Vector3.Distance(who.Position, place) < 1.2f) goer.Where = Whereabouts.Here;
                 else if (!body.Movement.IsMoving) body.Movement.SetDestination(place);
                 break;
-            case Whereabouts.Leaving when wanted && _show != "":
+            case Whereabouts.Running:
+                who.Movement.SpeedMultiplier = 1f;
                 goer.Where = Whereabouts.Coming;
                 break;
-            case Whereabouts.Leaving:
-                if (!AnyoneWithin(25f, who.Position)) SendHome(id, who);
-                else if (goer.Way != default && !body.Movement.IsMoving && Vector3.Distance(who.Position, goer.Way) > 2f) body.Movement.SetDestination(goer.Way);
-                break;
         }
     }
 
-    /// <summary>The guests don't stand around once it's over. They're taken home when nobody's near them any more.</summary>
-    private void WalkOff()
-    {
-        _wentHome = true;
-        foreach (var id in _places.Keys.Where(id => !Party.IsCrowd(id) && State(id).Where != Whereabouts.Leaving && !(_book.Stage is Stage.Offered or Stage.Open && _book.Current!.Has(id)) && IsHere(id)).ToList())
-        {
-            if (VipContact.Find(id) is not { } who || Body(who) is not { IsConscious: true } body) continue;
-            Stop(id);
-            if (Hideouts.Find(body, _floor!.Middle, 1, _rng).FirstOrDefault() is { FromClient: > 0 } to) body.Movement.SetDestination(new Vector3(to.X, to.Y, to.Z));
-        }
-    }
-
-    private void SendHome(string id, VipContact who)
-    {
-        Stop(id);
-        who.Movement.SpeedMultiplier = 1f;
-        who.Movement.Warp(who.Home);
-        State(id).Where = Whereabouts.Home;
-        State(id).Way = default;
-    }
+    /// <summary>Whether one of the regulars is still there after the party, while the music plays on or they're running from the police.</summary>
+    private bool PartyKeeps(string id) => _floor != null && _places.ContainsKey(id) && (_show != "" || Time.time < _runUntil);
 
     /// <summary>Everyone who's there and doesn't want their order now dances, drinks or stands around.</summary>
     private void Liven(bool on)
     {
-        var here = _places.Keys.Where(id => (!Party.IsCrowd(id) || State(id).Where == Whereabouts.Here) && IsHere(id) && Body(VipContact.Find(id)) is { IsConscious: true }).ToList();
+        var here = _places.Keys.Where(id => VipContact.Find(id) is { } who && Indoors.InUse(who) && (!Party.IsCrowd(id) || State(id).Where == Whereabouts.Here) && IsHere(id) && Body(VipContact.Find(id)) is { IsConscious: true }).ToList();
         foreach (var id in _places.Keys.Except(here)) Stop(id);
         if (_party.Up is { } up && here.Remove(up)) { Stop(up); FaceNearest(up); }
         int dancers = on ? _showUntil > 0 ? here.Count : Hype.Dancers(_hype.Level, here.Count) : 0;
@@ -238,7 +213,7 @@ public sealed partial class VipOrdersMod
         int turn = _rng.Next(360), i = 0;
         foreach (var id in _places.Keys)
         {
-            if (!IsHere(id) && State(id).Where is not (Whereabouts.Coming or Whereabouts.Leaving) || VipContact.Find(id) is not { } who || Body(who) is not { IsConscious: true } body) continue;
+            if (!IsHere(id) && State(id).Where is not (Whereabouts.Coming or Whereabouts.Running) || VipContact.Find(id) is not { } who || Body(who) is not { IsConscious: true } body) continue;
             Stop(id);
             who.Movement.SpeedMultiplier = 2.4f;
             var goer = State(id);
@@ -246,11 +221,10 @@ public sealed partial class VipOrdersMod
             {
                 var want = _floor.Middle + Quaternion.Euler(0, turn + 37 * i++, 0) * Vector3.forward * _rng.Next(28, 45);
                 if (!UnityEngine.AI.NavMesh.SamplePosition(want, out var hit, 5f, UnityEngine.AI.NavMesh.AllAreas) || !body.Movement.CanGetTo(hit.position, 1.5f)) continue;
-                goer.Way = hit.position;
                 body.Movement.SetDestination(hit.position);
                 break;
             }
-            goer.Where = Whereabouts.Leaving;
+            goer.Where = Whereabouts.Running;
         }
     }
 
@@ -261,8 +235,7 @@ public sealed partial class VipOrdersMod
         {
             Stop(id);
             if (VipContact.Find(id) is not { } who) continue;
-            if (Party.IsCrowd(id) && State(id).Where != Whereabouts.Home) SendHome(id, who);
-            who.Movement.SpeedMultiplier = 1f;
+            if (Party.IsCrowd(id)) Indoors.Done(who);
         }
         _places.Clear();
         _placedFor = "";

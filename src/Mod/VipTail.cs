@@ -13,13 +13,14 @@ namespace VipOrders;
 /// <summary>Someone in ordinary clothes who follows the seller home after some deals. The host's game controls them.</summary>
 public sealed class VipTail : NPC
 {
+    /// <summary>Only for the moment after loading, before they're indoors.</summary>
     private static readonly Vector3 Home = new(-60f, 1.06f, 70f);
 
     private static GamePlayer? _seller;
     private static Tail? _tail;
     private static string _client = "";
     private static float _startAt;
-    private static bool _away, _test;
+    private static bool _test;
 
     public override bool IsPhysical => true;
 
@@ -68,7 +69,6 @@ public sealed class VipTail : NPC
     public static void DropTest()
     {
         if (!_test || _startAt == 0) return;
-        if (_away && Me is { } me) me.gameObject.GetComponent<Il2CppScheduleOne.NPCs.NPC>()?.Movement.Stop();
         Stop();
     }
 
@@ -77,7 +77,6 @@ public sealed class VipTail : NPC
         _seller = null;
         _tail = null;
         _startAt = 0;
-        _away = false;
     }
 
     /// <summary>Call often. Says once how it ended, and whose deal it was. With no end, Test means a test one couldn't start.</summary>
@@ -85,9 +84,7 @@ public sealed class VipTail : NPC
     {
         if (_seller == null)
         {
-            // They left the game. The one following stops, and goes once nobody's near.
-            if (_startAt > 0) { if (_away && Me is { } left) left.gameObject.GetComponent<Il2CppScheduleOne.NPCs.NPC>()?.Movement.Stop(); Stop(); }
-            GoHome();
+            if (_startAt > 0) Stop(); // they left the game
             return default;
         }
         if (Time.time < _startAt || !CustomNpcsReady || Me is not { } me) return default;
@@ -97,13 +94,11 @@ public sealed class VipTail : NPC
         if (_tail == null)
         {
             if (IsHome(target)) { Stop(); return (TailEnd.None, "", _test); } // already indoors, so there's nobody to follow
-            var place = Hideouts.Find(native, target, 1, rng).FirstOrDefault();
+            var place = Hideouts.Find(target, 1, rng).FirstOrDefault();
             // Nowhere to come from without being seen, so nobody follows this time.
             if (place.FromClient == 0) { Stop(); return (TailEnd.None, "", _test); }
-            Hideouts.Wake(native);
-            native.Movement.Warp(new Vector3(place.X, place.Y, place.Z));
+            Indoors.BringOut(me, new Vector3(place.X, place.Y, place.Z));
             _tail = new Tail();
-            _away = true;
             Hideouts.Log("The shady guy started following the seller.");
             return default;
         }
@@ -111,7 +106,6 @@ public sealed class VipTail : NPC
         var end = native.IsConscious ? _tail.Tick(seconds, metres, IsHome(target)) : TailEnd.Lost;
         if (end != TailEnd.None)
         {
-            native.Movement.Stop();
             Stop();
             Hideouts.Log($"The one following stopped: {end}.");
             return (end, _client, _test);
@@ -127,17 +121,14 @@ public sealed class VipTail : NPC
 
     private static void Stop()
     {
+        if (Me is { } me && Indoors.InUse(me))
+        {
+            me.Movement.SpeedMultiplier = 1f;
+            Indoors.Done(me);
+        }
         _seller = null;
         _tail = null;
         _startAt = 0;
-    }
-
-    private static void GoHome()
-    {
-        if (!_away || Me is not { } me || VipOrdersMod.AnyoneWithin(40f, me.Position)) return;
-        me.Movement.SpeedMultiplier = 1f;
-        me.Movement.Warp(Home);
-        _away = false;
     }
 
     internal static bool IsHome(Vector3 point)

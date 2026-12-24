@@ -24,8 +24,8 @@ namespace VipOrders;
 /// </summary>
 public sealed partial class VipOrdersMod : MelonMod
 {
-    public const string Version = "0.14.0";
-    private const float LeaveDistance = 30f, MoveDistance = 45f;
+    public const string Version = "0.14.1";
+    private const float MoveDistance = 45f;
 
     private readonly System.Random _rng = new();
     private readonly OrderBook _book;
@@ -85,6 +85,7 @@ public sealed partial class VipOrdersMod : MelonMod
         _levels = new();
         _pause = new();
         VipTail.Forget();
+        Indoors.Forget();
         _robbedOf = _robbery = null;
         _gettingBack = _toldNoRoom = false;
         _tryAgainAt = 0;
@@ -141,7 +142,7 @@ public sealed partial class VipOrdersMod : MelonMod
             LoggerInstance.Warning($"Orders are paused. {_link.VersionProblem()}");
             Notify(Popups.Paused);
         }
-        if (!IsHost) GuestTick();
+        if (!IsHost) { GuestTick(); Indoors.TickGuest(); }
         else if (Time.timeScale > 0) HostTick(); // alone, the pause menu stops the game
         StakeoutTick();
         PartyNews();
@@ -258,6 +259,7 @@ public sealed partial class VipOrdersMod : MelonMod
     private void HostTick()
     {
         int now = GameFacts.Now;
+        Safely("send anyone idle indoors", Indoors.Tick);
         RestoreButtons();
         foreach (var text in _link.Requests)
             if (Wire.ReadRequest(text) is { } request && _answered.Add(request.RequestId)) _link.SendResult(Answer(request));
@@ -519,7 +521,7 @@ public sealed partial class VipOrdersMod : MelonMod
         }
         Hideouts.Tell = order!.AnyTime;
         bool hidden = false;
-        Safely("hide anyone", () => hidden = kind == Kind.Sting ? Lookouts.Hide(client!, stand, _rng) > 0 : Robber.Hide(client!, stand, _rng));
+        Safely("hide anyone", () => hidden = kind == Kind.Sting ? Lookouts.Hide(stand, _rng) > 0 : Robber.Hide(stand, _rng));
         if (hidden) { _hidFor = wanted; return; }
         // There must always be something to find, so without it the client is real.
         Lookouts.Release();
@@ -528,7 +530,7 @@ public sealed partial class VipOrdersMod : MelonMod
         _book.TurnReal();
     }
 
-    /// <summary>Brings each client to their meetup during its hours, and sends them home once nobody's close enough to see it.</summary>
+    /// <summary>Brings each client to their meetup during its hours, and lets them go indoors when it's over.</summary>
     private void MoveClient(int now)
     {
         // S1API puts its characters at their starting place a few seconds after loading, which would undo an earlier move.
@@ -553,13 +555,9 @@ public sealed partial class VipOrdersMod : MelonMod
             bool shopping = id == _rival.Customer && drop?.Spot == _rival.State.Spot;
             if (shopping) party = false;
             var at = stand == null ? default : party ? PlaceOf(id, stand) : shopping ? stand.position + stand.right * 1.5f : stand.position;
-            var move = meetup.Next(stand == null ? null : id, drop?.Spot, !meetup.InTheWay(id, due) && AnyoneWithin(LeaveDistance, client.Position), stand == null ? 0 : Vector3.Distance(client.Position, at));
-            if (move.SendHome != null || move.Bring)
-            {
-                Stop(id);
-                client.Movement.SpeedMultiplier = 1f; // they may have run from a raid
-            }
-            if (move.SendHome != null) client.Movement.Warp(client.Home);
+            var move = meetup.Next(stand == null ? null : id, drop?.Spot, PartyKeeps(id), stand == null ? 0 : Vector3.Distance(client.Position, at));
+            if (move.SendHome != null || move.Bring) Stop(id);
+            if (move.SendHome != null) Indoors.Done(client);
             if (stand == null) continue;
             if (move.Bring) Bring(client, spot!, at, party && _floor != null ? _floor.Middle : shopping ? stand.position : stand.position + stand.forward * 2f);
             else GetUp(client);
@@ -585,8 +583,7 @@ public sealed partial class VipOrdersMod : MelonMod
 
     private void Bring(VipContact client, Il2CppScheduleOne.Economy.DeliveryLocation spot, Vector3 at, Vector3 watch)
     {
-        Hideouts.Wake(client.gameObject.GetComponent<Il2CppScheduleOne.NPCs.NPC>());
-        client.Movement.Warp(at);
+        Indoors.BringOut(client, at);
         client.Movement.FacePoint(watch);
         LoggerInstance.Msg($"{client.Voice.Name} is waiting at {at:F1}: {spot.Description}.");
     }

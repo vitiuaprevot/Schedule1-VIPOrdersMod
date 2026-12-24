@@ -67,20 +67,12 @@ public sealed partial class VipOrdersMod
         var spot = _rival.Going ? GameFacts.Spot(_rival.State.Spot) : null;
         if (_chase != null && _rival.Going) { RunTick(body, now); return; }
         var at = spot == null ? default : spot.CustomerStandPoint.position;
-        var move = _corner.Next(selling && spot != null ? Voices.RivalName : null, _rival.State.Spot, AnyoneWithin(LeaveDistance, rico.Position), selling ? Vector3.Distance(rico.Position, at) : 0);
-        if (move.SendHome != null)
-        {
-            body.Movement.Stop();
-            rico.Movement.SpeedMultiplier = 1f;
-            rico.Movement.Warp(VipRival.Home);
-        }
+        var move = _corner.Next(selling && spot != null ? Voices.RivalName : null, _rival.State.Spot, false, selling ? Vector3.Distance(rico.Position, at) : 0);
+        if (move.SendHome != null) Indoors.Done(rico); // still running, if he was
         if (!selling || spot == null) { if (_muscle.Count > 0) _muscle.Leave(); _hasMuscle = false; return; }
         if (move.Bring)
         {
-            Hideouts.Wake(body);
-            body.Movement.Stop(); // he may still be running from the last time
-            rico.Movement.SpeedMultiplier = 1f;
-            rico.Movement.Warp(at);
+            Indoors.BringOut(rico, at);
             LoggerInstance.Msg($"The rival is selling at {at:F1}.");
         }
         else if (!body.IsConscious) { ScaredOff(now); return; } // no need to talk
@@ -162,14 +154,11 @@ public sealed partial class VipOrdersMod
         VipContact.Find(customer)?.TextOnly(Voices.RivalWon(customer));
     }
 
-    /// <summary>He keeps going until nobody can see him.</summary>
     private void ChaseOver()
     {
-        bool ran = _chase != null;
         _chase = null;
         _muscle.Leave();
         _hasMuscle = false;
-        if (ran && VipRival.Body is { IsConscious: true } body) VipRival.Run(body, Players().Select(p => p.At()).ToList(), _rng);
     }
 
     /// <summary>For the test keys.</summary>

@@ -4,7 +4,7 @@ A mod for [Schedule I](https://store.steampowered.com/app/3164500/Schedule_I/) w
 
 This is an unofficial fan-made mod. It isn't made or supported by the game's developer.
 
-**Status: 0.14.0 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers, tails, two-person jobs, the rat, parties, the rival dealer, the stash and the hitman are in. It's been tested in the game with one player. Co-op hasn't been tried with two real players yet, so back up your saves first. **Co-op didn't work in any version before 0.10.0,** so everyone needs this one.
+**Status: 0.14.1 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers, tails, two-person jobs, the rat, parties, the rival dealer, the stash and the hitman are in. It's been tested in the game with one player. Co-op hasn't been tried with two real players yet, so back up your saves first. **Co-op didn't work in any version before 0.10.0,** so everyone needs this one.
 
 ## How it works
 
@@ -83,6 +83,7 @@ Saves are in `%USERPROFILE%\AppData\LocalLow\TVGS\Schedule I\Saves`.
 
 ## What changed
 
+- **0.14.1:** nobody from the mod stands around any more. Clients, party guests, Rico, the hitmen and the one who follows you stay inside buildings until they're needed, and walk to a door and go in when they're done, like the game's own people. Robbers and guards walk off too.
 - **0.14.0:** the hitman. Works with game version 0.4.8, which needs a new S1API (see Install). Fixed: robbers, cops, parties and the rest thought you were still where you got in while you drove a car. Works with the new [Street Bets](https://github.com/vitiuaprevot/Schedule1-StreetBetsMod) mod: what you're paid for VIP orders counts in your bets.
 - **0.13.0:** two new things to do: scare off Rico, a dealer who's after your regulars, and rob a gang's stash. Calling someone out no longer puts a marker on the map, only the pop-up. If the game loses touch with the host while you hand something over, you get your product back. Many smaller party fixes: guests who get pushed aside walk back, a paused party no longer plays music all night, and no raid before anyone's arrived.
 - **0.12.0:** parties are now real parties: about ten people, music, lights, dancing, hype, a big finish with two extra buyers, and raids where everyone runs. You can now call someone out through a fence or a window. Product a robber took is kept if you save and quit before getting it back. Many smaller fixes to the rat, trust, stakeouts, pausing and pop-ups.
