@@ -144,7 +144,7 @@ internal sealed class GameFacts : IKitchen
     {
         var names = new List<string>();
         foreach (var customer in Customer.UnlockedCustomers)
-            if (customer != null && customer.NPC != null) names.Add(customer.NPC.FullName);
+            if (customer != null && customer.NPC != null) names.Add(customer.NPC.LongDisplayName);
         return names;
     }
 

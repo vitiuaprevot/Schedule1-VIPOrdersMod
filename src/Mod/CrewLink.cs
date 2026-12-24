@@ -45,6 +45,7 @@ internal sealed class CrewLink : IDisposable
     public string Stakeout { get => _room.Shared("Stakeout"); set => _room.Share("Stakeout", value); }
     public string Rival { get => _room.Shared("Rival"); set => _room.Share("Rival", value); }
     public string Heist { get => _room.Shared("Heist"); set => _room.Share("Heist", value); }
+    public string Hit { get => _room.Shared("Hit"); set => _room.Share("Hit", value); }
     public string Party { get => _room.Shared("Party"); set => _room.Share("Party", value); }
 
     // One for each seller, so two answers at once don't replace each other.
@@ -83,7 +84,7 @@ internal sealed class CrewLink : IDisposable
     /// <summary>The lobby stays when a game ends, so what was said in the last one has to go.</summary>
     private void Clear()
     {
-        Order = Stakeout = Party = Rival = Heist = MyRequest = MyReply = MyCallOut = "";
+        Order = Stakeout = Party = Rival = Heist = Hit = MyRequest = MyReply = MyCallOut = "";
         foreach (var seller in _results.Keys) _room.Share("Result_" + seller, "");
         _results.Clear();
     }

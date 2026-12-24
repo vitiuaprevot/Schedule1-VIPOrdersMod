@@ -844,6 +844,7 @@ Check("product a robber took is saved", System.Text.Json.JsonSerializer.Deserial
 Check("nobody is called someone", new[] { Popups.CalledOut(false, 5, 5, 0, 0).Text, Popups.CalledOut(false, null, null, 9, 9).Text, Popups.Followed.Text, Popups.CalledOutBy(new CallOut("a", "Bo", false, 0, 0, 0)) }.All(t => !t.Contains("Someone")) );
 
 StreetTests.Run(Check);
+HitTests.Run(Check);
 
 Console.WriteLine(failed == 0 ? "ALL PASSED" : $"{failed} FAILED");
 return failed;

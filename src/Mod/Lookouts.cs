@@ -142,7 +142,7 @@ internal static class Lookouts
     /// <summary>Runs on the game of whoever handed the product over.</summary>
     public static void MakeWanted(Player me)
     {
-        me.CrimeData.SetPursuitLevel(PlayerCrimeData.EPursuitLevel.Arresting);
+        me.CrimeData.SetPursuitLevel(EPursuitLevel.Arresting);
         me.CrimeData.AddCrime(new AttemptingToSell(), 1);
         me.CrimeData.RecordLastKnownPosition(true);
     }
@@ -170,7 +170,7 @@ internal static class Lookouts
     {
         // Give the client's line a moment, and the seller's game time to say they're wanted.
         yield return new WaitForSeconds(1.2f);
-        for (float waited = 0; waited < 3f && Level(seller) == PlayerCrimeData.EPursuitLevel.None; waited += 0.25f)
+        for (float waited = 0; waited < 3f && Level(seller) == EPursuitLevel.None; waited += 0.25f)
             yield return new WaitForSeconds(0.25f);
         if (seller == null) yield break;
 
@@ -191,7 +191,7 @@ internal static class Lookouts
         for (int check = 1; check <= 2; check++)
         {
             yield return new WaitForSeconds(2f);
-            if (seller == null || Level(seller) == PlayerCrimeData.EPursuitLevel.None) yield break;
+            if (seller == null || Level(seller) == EPursuitLevel.None) yield break;
             foreach (var officer in officers.Where(Able))
             {
                 bool chasing = officer.PursuitBehaviour.Active;
@@ -202,6 +202,6 @@ internal static class Lookouts
         }
     }
 
-    private static PlayerCrimeData.EPursuitLevel Level(Player? player) =>
-        player == null ? PlayerCrimeData.EPursuitLevel.None : player.CrimeData.CurrentPursuitLevel;
+    private static EPursuitLevel Level(Player? player) =>
+        player == null ? EPursuitLevel.None : player.CrimeData.CurrentPursuitLevel;
 }

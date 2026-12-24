@@ -108,8 +108,8 @@ public abstract class VipContact : NPC
         var replies = Conversation?.currentResponses;
         if (replies == null) return;
         foreach (var reply in replies)
-            if (reply != null && reply.callback == null && Buttons.TryGetValue(reply.label ?? "", out var word))
-                reply.callback = (Action)(() => Replied?.Invoke(this, word));
+            if (reply != null && reply.OnResponseChosen == null && Buttons.TryGetValue(reply.Label ?? "", out var word))
+                reply.OnResponseChosen = (Action)(() => Replied?.Invoke(this, word));
     }
 
     internal void Say(string text, float seconds = 8f) => MelonLoader.MelonCoroutines.Start(SayOnceFree(text, seconds));
@@ -168,7 +168,8 @@ public abstract class VipContact : NPC
         if (Conversation is not { MessageHistoryCount: > 0 } conversation) return false;
         var list = new Il2CppSystem.Collections.Generic.List<Il2CppScheduleOne.Messaging.Response>();
         foreach (var reply in replies)
-            list.Add(new Il2CppScheduleOne.Messaging.Response { label = reply.Label, text = reply.Text, callback = reply.OnTriggered });
+            list.Add(new Il2CppScheduleOne.Messaging.Response(
+                new Il2CppScheduleOne.Messaging.ResolvableText(new Il2CppScheduleOne.Messaging.ResolvableArg(Il2CppScheduleOne.Messaging.EResolverType.Literal, reply.Text)), reply.Label, reply.OnTriggered));
         SentButtons = true;
         conversation.ShowResponses(list, 0f, true);
         return true;
@@ -182,6 +183,10 @@ public abstract class VipContact : NPC
     }
 
     internal void TextOnly(string text) => Text(text, () => true);
+
+    /// <summary>Only on this player's phone.</summary>
+    internal void TextHere(string text) =>
+        Conversation?.SendMessage(new Il2CppScheduleOne.Messaging.Message(text, Il2CppScheduleOne.Messaging.Message.ESenderType.Other, true), 0f, true, false);
 
 
     private Response Button(Word word, string text) => new()

@@ -44,6 +44,10 @@ public static class Popups
         StashCarry = ("You've got the bag!", "Get 60 m away"), StashFriend = ("They've got the bag!", "Get out of there"), StashLost = ("The gang took it back", "Better luck next time"), StashGone = ("The stash is gone", "They moved it");
     public static (string Title, string Text) StashAway(int cash) => ("You got away!", $"Your cut: ${cash.ToString("N0", CultureInfo.InvariantCulture)}");
 
+    public static readonly (string Title, string Text) HitStrikes = ("It's a hitman!", "Fight back or run!"), HitStrikesFriend = ("The hitman strikes!", "Go help your friend"), HitFound = ("Hitman spotted!", "No knife this time"),
+        HitGaveUp = ("The hitman gave up", "You're safe for now"), HitWon = ("The hitman got you", "That was the job"), HitWonFriend = ("The hitman is gone", "Your friend is down"), HitSoon = ("Test key", "A hitman's on his way"), HitNoFriend = ("Test key", "Nobody else is here");
+    public static (string Title, string Text) HitBeaten(int cash) => ("The hitman is down", $"You each get ${cash.ToString("N0", CultureInfo.InvariantCulture)}");
+
     private const float NearClient = 60f;
     private static readonly string[] Ways = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
 

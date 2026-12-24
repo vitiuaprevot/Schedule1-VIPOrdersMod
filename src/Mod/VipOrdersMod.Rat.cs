@@ -126,7 +126,7 @@ public sealed partial class VipOrdersMod
         }
         else if (id == _rat.Who && _rat.Test is var test && _rat.Decide(word, now) != null)
         {
-            if (word == Word.CutOff && !test) _trust.Forget(id);
+            if (word == Word.CutOff && !test) { _trust.Forget(id); Anger(Grudge.Rat, id); }
             LoggerInstance.Msg($"{contact.Voice.Name}: {word}.");
             contact.TextEnd(Voices.Decided(id, word));
         }

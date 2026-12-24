@@ -138,7 +138,7 @@ public sealed partial class VipOrdersMod
         _rivalOver = $"{id}:scared:{customer}";
         ChaseOver();
         VipContact.Find(customer)?.TextOnly(Voices.RivalLeft(customer));
-        if (!test) _trust.Served(customer);
+        if (!test) { _trust.Served(customer); Anger(Grudge.Rico); }
         Publish();
     }
 

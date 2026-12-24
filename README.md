@@ -4,7 +4,7 @@ A mod for [Schedule I](https://store.steampowered.com/app/3164500/Schedule_I/) w
 
 This is an unofficial fan-made mod. It isn't made or supported by the game's developer.
 
-**Status: 0.13.0 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers, tails, two-person jobs, the rat, parties, the rival dealer and the stash are in. It's been tested in the game with one player. Co-op hasn't been tried with two real players yet, so back up your saves first. **Co-op didn't work in any version before 0.10.0,** so everyone needs this one.
+**Status: 0.14.0 is a test version.** Orders, levels, regulars, saving, undercover cops, robbers, tails, two-person jobs, the rat, parties, the rival dealer, the stash and the hitman are in. It's been tested in the game with one player. Co-op hasn't been tried with two real players yet, so back up your saves first. **Co-op didn't work in any version before 0.10.0,** so everyone needs this one.
 
 ## How it works
 
@@ -34,12 +34,16 @@ This is an unofficial fan-made mod. It isn't made or supported by the game's dev
 - **A gang's stash:** now and then a regular tells you where a gang keeps its product, instead of ordering. Say yes and it's there from 5pm to 9pm, with two guards walking around it. Stand right next to it for 13 seconds to take it, or half that if the other player keeps watch within 40 metres.
 - **Don't be seen.** Guards see about 15 metres ahead, and only 7 if you crouch. If one spots you or you hit one, they attack. Run more than 70 metres and they calm down after a while, so you can try again.
 - **Then get away:** when it's taken, they always come after you. Whoever has the bag must get 60 metres from the stash with no guard close behind. Go down or get arrested and it's lost. You each get cash, and the one with the bag gets the jars.
+- **The hitman:** scare off Rico, rob a stash, let a real client down or tell a rat "We're done", and about one time in three they pay someone to hurt you. He comes the next evening between 4pm and 9pm, and there are at least five days between two of them.
+- **Your friend gets the warning, not you.** A regular texts the other player who sent him and what he looks like. Playing alone, you get the text yourself.
+- **He follows you, then strikes** with a knife after about 30 seconds close by. Look at him and press **G** before that (either of you can) and he has to go for it at once, without the knife. He won't strike while you're in a car or in your own place.
+- **Knock him out** and you each get cash. Get more than 80 metres away, or hold out for 90 seconds, and he gives up.
 - **Call it off** by text if you don't like it. That's free if it was a cop or a robber, but counts as a missed deadline if the client was real. They'll tell you which.
 - **Plans change:** about 1 in 4 meetups move to a new place when you first get close.
 - **Two-person jobs:** with two or more players in the game, about 1 in 4 orders from level 2 has two clients at two places far apart, each wanting half. Hand over both within 30 in-game minutes (about 30 seconds) of each other for 50% extra. Slower than that, or alone, the second half still pays its normal price. If it's a trap, only one of the two clients is bad.
 - **In co-op,** either player can answer the texts, hand over the order and get paid. The first answer counts.
 
-Your orders are kept with the host's save, and so is product a robber took from the host. If a robber takes something from another player, they lose it if they leave before getting it back. Removing the mod loses the current order, your level, your regulars' trust, the rat, the rival, the stash and any party. The rest of your save isn't touched.
+Your orders are kept with the host's save, and so is product a robber took from the host. If a robber takes something from another player, they lose it if they leave before getting it back. Removing the mod loses the current order, your level, your regulars' trust, the rat, the rival, the stash, the hitman and any party. The rest of your save isn't touched.
 
 ## Install
 
@@ -63,6 +67,7 @@ The first order arrives the day after you load a save with the mod. To test it s
 - **F11** to make a regular the rat, and get a text about it. **Shift+F11** for a fake meetup with the rat, starting now, and **Ctrl+F11** for one with someone innocent. Then **F6** takes you to a place to watch from. Do these between 4pm and 9pm, because of the police curfew
 - **Ctrl+F8** for Rico, selling now at the nearest deal spot, and **Ctrl+Shift+F8** for Rico with a bodyguard
 - **Ctrl+F10** for a gang's stash, there now at the nearest deal spot. **F6** takes you to a place to watch from
+- **Ctrl+F9** for a hitman after you, on his way within a few seconds. Stand outside. **Ctrl+Shift+F9** for one after the other player. **F6** takes you to him, and **Shift+F6** knocks him out
 - **F9** to write where you're standing to the log, and **Shift+F9** to go to someone who's hiding
 
 ## Settings
@@ -78,6 +83,7 @@ Saves are in `%USERPROFILE%\AppData\LocalLow\TVGS\Schedule I\Saves`.
 
 ## What changed
 
+- **0.14.0:** the hitman. Works with the new [Street Bets](https://github.com/vitiuaprevot/Schedule1-StreetBetsMod) mod: what you're paid for VIP orders counts in your bets.
 - **0.13.0:** two new things to do: scare off Rico, a dealer who's after your regulars, and rob a gang's stash. Calling someone out no longer puts a marker on the map, only the pop-up. If the game loses touch with the host while you hand something over, you get your product back. Many smaller party fixes: guests who get pushed aside walk back, a paused party no longer plays music all night, and no raid before anyone's arrived.
 - **0.12.0:** parties are now real parties: about ten people, music, lights, dancing, hype, a big finish with two extra buyers, and raids where everyone runs. You can now call someone out through a fence or a window. Product a robber took is kept if you save and quit before getting it back. Many smaller fixes to the rat, trust, stakeouts, pausing and pop-ups.
 - **0.11.1:** a test key now replaces the last test instead of doing nothing, and a pop-up says why when it can't. The test party also works if you only carry jars.
@@ -89,7 +95,7 @@ Saves are in `%USERPROFILE%\AppData\LocalLow\TVGS\Schedule I\Saves`.
 
 - A full co-op test, then 1.0.
 
-Pairs well with [Mix Calculator](https://github.com/vitiuaprevot/Schedule1-MixCalculatorMod), which helps you work out the mix.
+Pairs well with [Mix Calculator](https://github.com/vitiuaprevot/Schedule1-MixCalculatorMod), which helps you work out the mix, and [Street Bets](https://github.com/vitiuaprevot/Schedule1-StreetBetsMod), where you two bet on who sells more.
 
 ## Build it yourself
 

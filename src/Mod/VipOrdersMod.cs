@@ -20,11 +20,11 @@ namespace VipOrders;
 
 /// <summary>
 /// The host's game makes the orders and decides every handover. The other player's game shows the order and asks.
-/// Test keys for the host, if they're on in the settings: F6 takes you to the client or, in a fight, to the robber, Shift+F6 knocks the robber out, F7 an easy order (Calming), Shift+F7 a real one, Ctrl+F7 one in a hurry and a warning from someone, F8 a cop, Shift+F8 a cop who changes the place, F10 a robber, Shift+F10 someone following you, F5 a two-person job, Shift+F5 one where a client is bad, Ctrl+F5 a party, F11 a rat among the regulars, Shift+F11 a fake meetup with them, Ctrl+F11 one with somebody else, F9 writes down where you're standing, Shift+F9 takes you to someone who's hiding, Ctrl+F8 a rival dealer (with Shift, he has a bodyguard), Ctrl+F10 a gang's stash.
+/// Test keys for the host, if they're on in the settings: F6 takes you to the client or, in a fight, to the robber, Shift+F6 knocks the robber out, F7 an easy order (Calming), Shift+F7 a real one, Ctrl+F7 one in a hurry and a warning from someone, F8 a cop, Shift+F8 a cop who changes the place, F10 a robber, Shift+F10 someone following you, F5 a two-person job, Shift+F5 one where a client is bad, Ctrl+F5 a party, F11 a rat among the regulars, Shift+F11 a fake meetup with them, Ctrl+F11 one with somebody else, F9 writes down where you're standing, Shift+F9 takes you to someone who's hiding, Ctrl+F9 a hitman after you (with Shift, after the other player), Ctrl+F8 a rival dealer (with Shift, he has a bodyguard), Ctrl+F10 a gang's stash.
 /// </summary>
 public sealed partial class VipOrdersMod : MelonMod
 {
-    public const string Version = "0.13.0";
+    public const string Version = "0.14.0";
     private const float LeaveDistance = 30f, MoveDistance = 45f;
 
     private readonly System.Random _rng = new();
@@ -73,6 +73,8 @@ public sealed partial class VipOrdersMod : MelonMod
         ForgetParty();
         ForgetRival();
         ForgetHeist();
+        ForgetHit();
+        VipSales.Forget();
         Lookouts.Forget();
         Robber.Forget();
         Inventory.Forget();
@@ -97,7 +99,7 @@ public sealed partial class VipOrdersMod : MelonMod
         if (!_inGame || GamePlayer.Local == null) return;
         if (Settings.TestKeys && _ready && IsHost && Keyboard.current is { } keys)
         {
-            if (keys.f6Key.wasPressedThisFrame && keys.shiftKey.isPressed) Safely("knock the robber out", () => { if (!Robber.KnockOut()) Notify(Popups.NoRobber); });
+            if (keys.f6Key.wasPressedThisFrame && keys.shiftKey.isPressed) Safely("knock the robber out", () => { if (!Robber.KnockOut() && !KnockOutHitman()) Notify(Popups.NoRobber); });
             else if (keys.f6Key.wasPressedThisFrame) Safely("go to the client", GoToClient);
             if (keys.f5Key.wasPressedThisFrame) Safely("start a job", () => { if (keys.ctrlKey.isPressed) { if (MakeRoom() && !StartParty(true)) Notify(Popups.CantYet); } else StartOrder(keys.shiftKey.isPressed ? Test.BadJob : Test.Job); });
             if (keys.f7Key.wasPressedThisFrame) Safely("start an order", () => StartOrder(keys.ctrlKey.isPressed ? Test.Rush : keys.shiftKey.isPressed ? Test.Real : Test.Easy));
@@ -107,7 +109,8 @@ public sealed partial class VipOrdersMod : MelonMod
             else if (keys.f10Key.wasPressedThisFrame && keys.ctrlKey.isPressed) Safely("start a stash", () => { if (MakeRoom() && !StartHeist(true)) Notify(Popups.CantYet); });
             else if (keys.f10Key.wasPressedThisFrame) Safely("start a robbery", () => StartOrder(Test.Setup));
             if (keys.f11Key.wasPressedThisFrame) Safely("start a rat", () => StartRat(keys.shiftKey.isPressed ? RatTest.BaitRat : keys.ctrlKey.isPressed ? RatTest.BaitOther : RatTest.Plant));
-            if (keys.f9Key.wasPressedThisFrame && keys.shiftKey.isPressed) Safely("go to someone hiding", () =>
+            if (keys.f9Key.wasPressedThisFrame && keys.ctrlKey.isPressed) Safely("send a hitman", () => StartHit(keys.shiftKey.isPressed));
+            else if (keys.f9Key.wasPressedThisFrame && keys.shiftKey.isPressed) Safely("go to someone hiding", () =>
             {
                 if ((Lookouts.Body ?? Robber.Hiding) is not { } hider) { Notify(Popups.NobodyHiding); return; }
                 FaceTo(hider, 5f);
@@ -144,6 +147,7 @@ public sealed partial class VipOrdersMod : MelonMod
         PartyNews();
         RivalNews();
         HeistNews();
+        HitNews();
         foreach (var voice in Voices.Regulars.Append(Voices.Stranger)) VipContact.Find(voice.Id)?.ConnectReplies();
         SetTalk();
         ShowMarker();
@@ -226,7 +230,7 @@ public sealed partial class VipOrdersMod : MelonMod
         if (CallOuts.Show(call, Meetups().OrderBy(m => Vector3.Distance(m.position, them)).FirstOrDefault()?.position, PlayerPosition) is not { } popup) return;
         Notify(popup);
         LoggerInstance.Msg($"{Popups.CalledOutBy(call)}: {popup.Text}.");
-        if (IsHost) { CheckForRat(call); CheckDoor(call); } // only once, or someone who walks there later would count
+        if (IsHost) { CheckForRat(call); CheckDoor(call); CheckHitman(call); } // only once, or someone who walks there later would count
     }
 
     /// <summary>Where the clients of the open order stand.</summary>
@@ -245,6 +249,7 @@ public sealed partial class VipOrdersMod : MelonMod
         _party = new(saved.Party);
         _rival = new(saved.Rival);
         _heist = new(saved.Heist);
+        _hit = new(saved.Hit);
         Inventory.Restore(saved.Owed);
         _gettingBack = saved.Owed is { Length: > 0 };
         LoggerInstance.Msg($"Loaded: level {_book.Progress.Level}, order {_book.Stage}, next order at minute {_book.NextOfferAt} (now {GameFacts.Now}).");
@@ -280,6 +285,7 @@ public sealed partial class VipOrdersMod : MelonMod
         PartyTick(now);
         RivalTick(now);
         HeistTick(now);
+        HitTick(now);
         MaybeMove(now);
         MoveClient(now);
         AfterDeals();
@@ -299,12 +305,14 @@ public sealed partial class VipOrdersMod : MelonMod
     {
         if (order.AnyTime || order.Trapped || order.Trap() != null) return;
         foreach (var drop in order.Drops()) _trust.LetDown(drop.Contact);
+        Anger(Grudge.Client);
     }
 
     private void GoToClient()
     {
         if (Robber.Body is { } robber) { FaceTo(robber); return; }
         if (_rival.Test && _rival.Selling(GameFacts.Now) && VipRival.Body is { } rico) { FaceTo(rico.transform); return; }
+        if (_hunt != null && _hit.Test && VipHitman.Find(_hit.State.Look)?.Body is { } hitman) { FaceTo(hitman.transform, 3f); return; }
         // The nearest, or a job's other client if you're already at that one.
         var here = GamePlayer.Local.transform.position;
         var stands = Meetups().OrderBy(m => Vector3.Distance(m.position, here)).ToList();
@@ -323,7 +331,7 @@ public sealed partial class VipOrdersMod : MelonMod
     private bool MakeRoom()
     {
         int now = GameFacts.Now;
-        bool real = _book.Stage is Stage.Offered or Stage.Open && !_book.Current!.AnyTime || _party.Going && !_party.State.Test || _heist.Going && !_heist.State.Test || _rat.Bait is { AnyTime: false } || Robber.Fighting;
+        bool real = _book.Stage is Stage.Offered or Stage.Open && !_book.Current!.AnyTime || _party.Going && !_party.State.Test || _heist.Going && !_heist.State.Test || _rat.Bait is { AnyTime: false } || Robber.Fighting || _hunt != null && !_hit.Test;
         if (real)
         {
             LoggerInstance.Msg("There's a real order, party or fake meetup going, or a robber. Finish that first.");
@@ -342,6 +350,7 @@ public sealed partial class VipOrdersMod : MelonMod
         if (_party.DropTest(now)) CloseDoor();
         ClearCrowd();
         DropTestRival();
+        DropTestHit();
         if (_heist.DropTest(now)) ClearHeist();
         if (_rat.Bait != null)
         {
@@ -422,7 +431,7 @@ public sealed partial class VipOrdersMod : MelonMod
 
     private Func<bool> StillAt(string orderId, Stage stage) => () => _book.Current?.Id == orderId && _book.Stage == stage;
 
-    private static string PlaceName(string spot) => GameFacts.Spot(spot)?.GetDescription() ?? "the usual spot";
+    private static string PlaceName(string spot) => GameFacts.Spot(spot)?.Description ?? "the usual spot";
 
     private void AnswerText(VipContact? contact, string orderId, Word word)
     {
@@ -579,13 +588,13 @@ public sealed partial class VipOrdersMod : MelonMod
         Hideouts.Wake(client.gameObject.GetComponent<Il2CppScheduleOne.NPCs.NPC>());
         client.Movement.Warp(at);
         client.Movement.FacePoint(watch);
-        LoggerInstance.Msg($"{client.Voice.Name} is waiting at {at:F1}: {spot.GetDescription()}.");
+        LoggerInstance.Msg($"{client.Voice.Name} is waiting at {at:F1}: {spot.Description}.");
     }
 
     /// <summary>Keeps the save and the other player up to date.</summary>
     private void Publish()
     {
-        VipSave.Data = SaveData.From(_book, _lastOrders, _trust, _rat, _party, Inventory.Missing(), _rival, _heist);
+        VipSave.Data = SaveData.From(_book, _lastOrders, _trust, _rat, _party, Inventory.Missing(), _rival, _heist, _hit);
         _order = _book.Current is { } o ? SharedOrder.From(o, _book.Stage, _book.Progress.Level) : null;
         var text = _order == null ? "" : Wire.Write(_order);
         if (_link.InCrew && _link.Order != text) _link.Order = text;
@@ -595,6 +604,8 @@ public sealed partial class VipOrdersMod : MelonMod
         if (_link.InCrew && _link.Rival != turf) _link.Rival = turf;
         var loot = Wire.Write(SharedHeist.Of(_heist, (int)((_breakIn?.Progress ?? 0) * 20) * 5, _breakIn?.Alarmed == true, _breakIn?.Carrier ?? "", _heistOver));
         if (_link.InCrew && _link.Heist != loot) _link.Heist = loot;
+        var danger = Wire.Write(HitNow());
+        if (_link.InCrew && _link.Hit != danger) _link.Hit = danger;
         var stakeout = Wire.Write(Stakeout.Of(_rat, _baitOver));
         if (_link.InCrew && _link.Stakeout != stakeout) _link.Stakeout = stakeout;
     }
@@ -802,6 +813,7 @@ public sealed partial class VipOrdersMod : MelonMod
         if (result.Outcome == Outcome.Paid)
         {
             Inventory.Pay(result.Pay);
+            VipSales.Add(result.Pay);
             _talkingTo?.Say(_talkingTo.Voice.Paid);
             if (result.Pay > _handing!.Pay) Notify(Popups.Bonus(result.Pay - _handing.Pay));
             return;

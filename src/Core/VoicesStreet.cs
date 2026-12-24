@@ -54,6 +54,34 @@ public static partial class Voices
     public static string RivalMarker(SharedRival r) => $"{RivalName}, selling to {Get(r.Customer).Name}, 4pm to 9pm";
     public static string StashMarker(SharedHeist h, bool now) => $"The gang's stash, {(now ? $"until {Clock(h.Until)}" : $"from {Clock(h.From)}")}";
 
+    // {why} is who sent him, {who} the one he's after, {look} what he looks like and {key} the call-out key.
+    private static readonly Dictionary<string, (string Warning, string Beaten, string Gone)> Hitmen = new()
+    {
+        [Marlow] = ("dude this is bad. {why} sent a hitman after {who}. {look}. hes following them right now. look at him and press {key} so he cant sneak up", "u knocked out a hitman?? ur insane man", "phew. i think that hitman went home"),
+        ["vip_dez"] = ("Yo, serious one! {why} sent a hitman after {who}! {look}. He's following them right now. Look at him and press {key} before he sneaks up!", "Yo, you dropped a hitman! Legends!", "Yo, that hitman bailed."),
+        ["vip_priya"] = ("Please be careful! I heard that {why} sent a hitman after {who}. {look}. He's following them right now. Look at him and press {key}, so he can't sneak up.", "You beat him? Oh, thank goodness.", "I think the hitman has left. Please stay safe."),
+        ["vip_otis"] = ("Don't panic, but {why} sent a hitman after {who}. {look}. He's following them right now. Look at him and press {key}, it ruins the surprise.", "You flattened a hitman! I once flattened a cake.", "Your hitman went home. It must've been bedtime."),
+        ["vip_june"] = ("Hitman. {why} sent him after {who}. {look}. He's following them now. Look at him, press {key}. No surprise, no knife.", "Clean work.", "The hitman's gone. For now.")
+    };
+
+    private static readonly string[] Looks = { "Guy in a red cap and a green shirt", "Bald guy with sunglasses and a grey jacket", "Woman in a yellow beanie and a blue shirt" };
+    public const int HitLooks = 3;
+    public static string HitLook(int look) => Looks[look];
+
+    /// <param name="you">The one being told is the one he's after.</param>
+    /// <param name="by">The regular who sent him, for a rat.</param>
+    public static string HitWarning(string teller, Grudge why, int look, bool you, string key, string by)
+    {
+        var line = Hitmen[teller].Warning;
+        if (look == 2) line = line.Replace("He's", "She's").Replace("hes ", "shes ").Replace("so he ", "so she ").Replace("before he ", "before she ").Replace("at him", "at her").Replace("sent him", "sent her");
+        if (you) line = line.Replace("following them", "following you");
+        var boss = why switch { Grudge.Rico => RivalName, Grudge.Stash => "the gang you robbed", Grudge.Rat when by != "" => Get(by).Name, _ => "someone you let down" };
+        return Styled(Get(teller), Sentences(line.Replace("{why}", boss).Replace("{who}", you ? "you" : "your friend").Replace("{look}", Looks[look]).Replace("{key}", key)));
+    }
+
+    public static string HitBeaten(string teller) => Hitmen[teller].Beaten;
+    public static string HitGone(string teller) => Hitmen[teller].Gone;
+
     /// <summary>A capital at the start and after each full stop, for a place's name.</summary>
     private static string Sentences(string text)
     {

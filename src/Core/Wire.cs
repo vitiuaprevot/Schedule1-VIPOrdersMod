@@ -64,6 +64,12 @@ public static class Wire
         && int.TryParse(p[6], out var progress) && int.TryParse(p[11], out var jars) && int.TryParse(p[12], out var cash)
             ? new SharedHeist(Read(p[0]), (Phase)phase, Read(p[2]), Read(p[3]), from, until, progress, p[7] == "1", Read(p[8]), Read(p[9]), Read(p[10]), jars, cash) : null;
 
+    public static string Write(SharedHit h) => Join(Text(h.Id), (int)h.Why, Text(h.By), h.Look, Text(h.Teller), Text(h.Target), h.Fighting ? 1 : 0, h.Found ? 1 : 0, Text(h.Over), h.Cash);
+
+    public static SharedHit? ReadHit(string? s) =>
+        Split(s, 10, out var p) && int.TryParse(p[1], out var why) && Enum.IsDefined(typeof(Grudge), why) && int.TryParse(p[3], out var look) && look >= 0 && look < Voices.HitLooks && int.TryParse(p[9], out var cash)
+            ? new SharedHit(Read(p[0]), (Grudge)why, Read(p[2]), look, Read(p[4]), Read(p[5]), p[6] == "1", p[7] == "1", Read(p[8]), cash) : null;
+
     public static string Write(OfferReply r) => Join(Text(r.OrderId), (int)r.Word);
 
     // In centimetres, because decimals are written differently in some languages.

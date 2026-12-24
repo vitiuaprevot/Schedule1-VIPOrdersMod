@@ -137,6 +137,7 @@ public sealed partial class VipOrdersMod
         ClearHeist();
         VipContact.Find(s.Teller)?.TextOnly(how switch { "won" => Voices.StashWon(s.Teller), "lost" => Voices.StashLost(s.Teller), _ => Voices.StashGone(s.Teller) });
         if (!s.Test) _book.Rest(now);
+        if (!s.Test && how == "won") Anger(Grudge.Stash);
         Publish();
     }
 

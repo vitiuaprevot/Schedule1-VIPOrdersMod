@@ -140,7 +140,7 @@ public sealed class VipTail : NPC
         _away = false;
     }
 
-    private static bool IsHome(Vector3 point)
+    internal static bool IsHome(Vector3 point)
     {
         foreach (var property in Il2CppScheduleOne.Property.Property.OwnedProperties)
             if (property != null && property.DoBoundsContainPoint(point)) return true;
