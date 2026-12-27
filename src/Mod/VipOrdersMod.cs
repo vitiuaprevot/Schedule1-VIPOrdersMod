@@ -24,7 +24,7 @@ namespace VipOrders;
 /// </summary>
 public sealed partial class VipOrdersMod : MelonMod
 {
-    public const string Version = "0.14.1";
+    public const string Version = "0.14.2";
     private const float MoveDistance = 45f;
 
     private readonly System.Random _rng = new();
@@ -324,8 +324,26 @@ public sealed partial class VipOrdersMod : MelonMod
         else FaceTo(stand);
     }
 
-    private static void FaceTo(Transform them, float metres = 2f) =>
-        PlayerMovement.Instance.Teleport(them.position + them.forward * metres, Quaternion.LookRotation(-them.forward), true);
+    private static void FaceTo(Transform them, float metres = 2f)
+    {
+        // The nearest to straight in front of them where you can see them and aren't in or on something.
+        for (int step = 0; step < 12; step++)
+        {
+            var way = Quaternion.Euler(0, (step + 1) / 2 * (step % 2 == 0 ? -30 : 30), 0) * them.forward;
+            if (!UnityEngine.AI.NavMesh.SamplePosition(them.position + way * metres, out var hit, 1f, UnityEngine.AI.NavMesh.AllAreas)
+                || Mathf.Abs(hit.position.y - them.position.y) > 1.5f || !Hideouts.Sees(hit.position + Vector3.up * 1.6f, them.position + Vector3.up * 1.6f)) continue;
+            Go(hit.position + Vector3.up, them.position);
+            return;
+        }
+        Go(them.position + them.forward, them.position);
+    }
+
+    private static void Go(Vector3 to, Vector3 lookAt)
+    {
+        var turn = Quaternion.LookRotation(Vector3.ProjectOnPlane(lookAt - to, Vector3.up));
+        PlayerMovement.Instance.Teleport(to, turn, true);
+        PlayerMovement.Instance.transform.rotation = turn; // since 0.4.9 the game no longer turns you
+    }
 
     private enum Test { No, Easy, Real, Sting, MovingSting, Setup, Job, BadJob, Rush }
 

@@ -195,7 +195,7 @@ public sealed partial class VipOrdersMod
             var way = Quaternion.Euler(0, step * 30, 0) * stand.forward;
             if (!NavMesh.SamplePosition(stand.position + way * WatchFrom, out var hit, 3f, NavMesh.AllAreas) || Vector3.Distance(hit.position, stand.position) < TooClose + 4f) continue;
             if (step < 11 && !Hideouts.Sees(hit.position + Vector3.up * 1.6f, stand.position + Vector3.up * 1.6f)) continue;
-            Il2CppScheduleOne.PlayerScripts.PlayerMovement.Instance.Teleport(hit.position + Vector3.up, Quaternion.LookRotation(-way), true);
+            Go(hit.position + Vector3.up, stand.position);
             return;
         }
         LoggerInstance.Msg("There's no good place to watch from.");
