@@ -50,7 +50,7 @@ Your orders are kept with the host's save, and so is product a robber took from 
 Everyone in the game needs the same version of all of these. If your VIP Orders versions differ, orders pause and you both get a message. You need the normal Steam version of the game (not the `alternate` beta branch).
 
 1. Install [MelonLoader](https://github.com/LavaGang/MelonLoader/releases) 0.7.3.
-2. Install [S1API (Forked)](https://github.com/ifBars/S1API/releases) **3.3.0-beta.3** (it's marked as a pre-release) by copying its `Mods`, `Plugins` and `UserLibs` folders into your Schedule I folder. Game version 0.4.8 needs this one: with older versions the game closes while it starts.
+2. Install [S1API (Forked)](https://github.com/ifBars/S1API/releases) **3.3.0** by copying its `Mods`, `Plugins` and `UserLibs` folders into your Schedule I folder. This is the version it was tested with on game version 0.4.9.
 3. Put [`VipOrders.dll`](download/VipOrders.dll) in the `Mods` folder.
 
 Versions before 0.10.0 also needed `SteamNetworkLib.dll` in `UserLibs`. This one doesn't.
